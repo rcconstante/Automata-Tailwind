@@ -405,7 +405,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
     const from = machine.states.find((s) => s.id === selectedEdge.from);
     const to = machine.states.find((s) => s.id === selectedEdge.to);
     if (!from || !to) return null;
-    return computeEdgeGeometry(selectedEdge, from, to, machine.transitions);
+    return computeEdgeGeometry(selectedEdge, from, to, machine.transitions, machine.states);
   })();
 
   const getCursorClass = () => {
@@ -475,11 +475,11 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             const to = machine.states.find((s) => s.id === edge.to);
             if (!from || !to) return null;
 
-            const geo = computeEdgeGeometry(edge, from, to, machine.transitions);
+            const geo = computeEdgeGeometry(edge, from, to, machine.transitions, machine.states);
             const isSelected = edge.id === selectedEdgeId;
             const isActive = activeTransitionIds.has(edge.id);
             const labelText = formatTransitionLabel(edge, machine.type);
-            const pillWidth = Math.max(22, labelText.length * 7.6 + 12);
+            const pillWidth = Math.max(20, labelText.length * 7.2 + 10);
 
             return (
               <g
@@ -497,13 +497,14 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                 <path
                   d={geo.path}
                   fill="none"
-                  strokeWidth={isActive ? 2.4 : isSelected ? 2.2 : 1.6}
+                  strokeWidth={isActive ? 2.4 : isSelected ? 2.2 : 1.5}
+                  strokeLinecap="round"
                   className={
                     isActive
                       ? 'stroke-teal-600 dark:stroke-teal-400 transition-colors'
                       : isSelected
                       ? 'stroke-sky-500 transition-colors'
-                      : 'stroke-slate-400 dark:stroke-slate-500 group-hover:stroke-slate-600 dark:group-hover:stroke-slate-300 transition-colors'
+                      : 'stroke-slate-400 dark:stroke-slate-500 group-hover:stroke-slate-700 dark:group-hover:stroke-slate-300 transition-colors'
                   }
                   markerEnd={
                     isActive
@@ -514,32 +515,37 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                   }
                 />
 
-                {/* Label pill */}
+                {/* Clean floating label (no clunky box — crisp halo stroke; subtle highlight pill only when active/selected) */}
                 <g transform={`translate(${geo.labelX}, ${geo.labelY})`}>
-                  <rect
-                    x={-pillWidth / 2}
-                    y={-11}
-                    width={pillWidth}
-                    height={22}
-                    rx={5}
-                    className={
-                      isActive
-                        ? 'fill-teal-50 dark:fill-teal-950/90 stroke-teal-500'
-                        : isSelected
-                        ? 'fill-sky-50 dark:fill-sky-950/90 stroke-sky-500'
-                        : 'fill-white dark:fill-slate-900 stroke-slate-200 dark:stroke-slate-700'
-                    }
-                    strokeWidth={1.2}
-                  />
+                  {(isActive || isSelected) && (
+                    <rect
+                      x={-pillWidth / 2}
+                      y={-10}
+                      width={pillWidth}
+                      height={20}
+                      rx={6}
+                      className={
+                        isActive
+                          ? 'fill-teal-50/95 dark:fill-teal-950/95 stroke-teal-500'
+                          : 'fill-sky-50/95 dark:fill-sky-950/95 stroke-sky-500'
+                      }
+                      strokeWidth={1.2}
+                    />
+                  )}
                   <text
                     textAnchor="middle"
                     dominantBaseline="central"
-                    className={`font-mono text-[11px] font-medium pointer-events-none ${
+                    style={
+                      isActive || isSelected
+                        ? undefined
+                        : { paintOrder: 'stroke', strokeWidth: 4, strokeLinejoin: 'round' }
+                    }
+                    className={`font-mono text-[11.5px] font-semibold pointer-events-none ${
                       isActive
                         ? 'fill-teal-700 dark:fill-teal-300'
                         : isSelected
                         ? 'fill-sky-700 dark:fill-sky-300'
-                        : 'fill-slate-700 dark:fill-slate-200'
+                        : 'fill-slate-700 dark:fill-slate-200 stroke-[#FAFAF9] dark:stroke-[#0B0F17]'
                     }`}
                   >
                     {labelText}

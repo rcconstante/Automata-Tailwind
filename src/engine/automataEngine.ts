@@ -818,69 +818,238 @@ export function minimizeDfa(machine: AutomatonMachine): AutomatonMachine {
 }
 
 /**
- * Clean BFS layered graph auto-layout for crisp visual presentation.
+ * Sugiyama-style organic left-to-right layered graph layout:
+ * 1. DFS cycle-breaking identifies forward edges vs back edges
+ * 2. Topological rank assignment spreads forward edges left-to-right (eliminating vertical box-stacks)
+ * 3. Multi-pass barycenter ordering minimizes edge crossings
+ * 4. Smooth neighbor-aligned Y placement with gentle spacing produces a flowing, readable diagram
  */
 export function autoLayoutMachine(machine: AutomatonMachine): AutomatonMachine {
-  if (machine.states.length === 0) return machine;
+  const n = machine.states.length;
+  if (n === 0) return machine;
+  if (n === 1) {
+    return {
+      ...machine,
+      states: [{ ...machine.states[0], x: 480, y: 290 }],
+    };
+  }
 
   const initial = machine.states.find((s) => s.isInitial) ?? machine.states[0];
-  const levelMap = new Map<string, number>();
-  const queue: string[] = [initial.id];
-  levelMap.set(initial.id, 0);
+  const stateIds = machine.states.map((s) => s.id);
+  const idSet = new Set(stateIds);
 
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    const curLvl = levelMap.get(cur)!;
-    for (const t of machine.transitions) {
-      if (t.from === cur && !levelMap.has(t.to)) {
-        levelMap.set(t.to, curLvl + 1);
-        queue.push(t.to);
+  // Build adjacency ignoring self-loops
+  const outAdj = new Map<string, string[]>();
+  const inAdj = new Map<string, string[]>();
+  for (const id of stateIds) {
+    outAdj.set(id, []);
+    inAdj.set(id, []);
+  }
+  for (const t of machine.transitions) {
+    if (t.from === t.to || !idSet.has(t.from) || !idSet.has(t.to)) continue;
+    if (!outAdj.get(t.from)!.includes(t.to)) outAdj.get(t.from)!.push(t.to);
+    if (!inAdj.get(t.to)!.includes(t.from)) inAdj.get(t.to)!.push(t.from);
+  }
+
+  // 1. BFS distance from initial for stable ordering & reachability
+  const bfsDist = new Map<string, number>();
+  const bfsQ: string[] = [initial.id];
+  bfsDist.set(initial.id, 0);
+  while (bfsQ.length > 0) {
+    const cur = bfsQ.shift()!;
+    const d = bfsDist.get(cur)!;
+    for (const nxt of outAdj.get(cur)!) {
+      if (!bfsDist.has(nxt)) {
+        bfsDist.set(nxt, d + 1);
+        bfsQ.push(nxt);
       }
     }
   }
+  const maxBfs = Math.max(0, ...Array.from(bfsDist.values()));
+  for (const id of stateIds) {
+    if (!bfsDist.has(id)) bfsDist.set(id, maxBfs + 1);
+  }
 
-  // Assign any disconnected states to a trailing layer
-  const maxLvl = Math.max(0, ...Array.from(levelMap.values()));
-  for (const s of machine.states) {
-    if (!levelMap.has(s.id)) {
-      levelMap.set(s.id, maxLvl + 1);
+  // 2. Break cycles via DFS from initial to extract a clean forward DAG
+  const visited = new Set<string>();
+  const onStack = new Set<string>();
+  const dagOut = new Map<string, string[]>();
+  const dagIn = new Map<string, string[]>();
+  for (const id of stateIds) {
+    dagOut.set(id, []);
+    dagIn.set(id, []);
+  }
+
+  const dfs = (u: string) => {
+    visited.add(u);
+    onStack.add(u);
+    // Prefer visiting closer-to-accept or higher-BFS neighbors in stable order
+    const neighbors = [...outAdj.get(u)!].sort((a, b) => (bfsDist.get(a)! - bfsDist.get(b)!));
+    for (const v of neighbors) {
+      if (onStack.has(v)) continue; // back-edge breaks cycle
+      dagOut.get(u)!.push(v);
+      dagIn.get(v)!.push(u);
+      if (!visited.has(v)) dfs(v);
+    }
+    onStack.delete(u);
+  };
+  dfs(initial.id);
+  for (const id of stateIds) {
+    if (!visited.has(id)) dfs(id);
+  }
+
+  // 3. Assign horizontal ranks using topological longest-path (prevents same-column vertical stacks!)
+  const rank = new Map<string, number>();
+  const inDeg = new Map<string, number>();
+  for (const id of stateIds) {
+    rank.set(id, 0);
+    inDeg.set(id, dagIn.get(id)!.length);
+  }
+
+  const topoQ: string[] = stateIds.filter((id) => inDeg.get(id) === 0);
+  // Ensure initial is processed first
+  topoQ.sort((a, b) => (a === initial.id ? -1 : b === initial.id ? 1 : 0));
+
+  while (topoQ.length > 0) {
+    const u = topoQ.shift()!;
+    const ru = rank.get(u)!;
+    for (const v of dagOut.get(u)!) {
+      if (ru + 1 > rank.get(v)!) {
+        rank.set(v, ru + 1);
+      }
+      const nextDeg = inDeg.get(v)! - 1;
+      inDeg.set(v, nextDeg);
+      if (nextDeg === 0) topoQ.push(v);
     }
   }
 
-  const layers = new Map<number, StateNode[]>();
-  for (const s of machine.states) {
-    const lvl = levelMap.get(s.id)!;
-    if (!layers.has(lvl)) layers.set(lvl, []);
-    layers.get(lvl)!.push(s);
+  // Compact ranks cleanly: pull nodes slightly left toward their parents if there's slack,
+  // while keeping initial at 0 and accepting sink states at the rightmost rank
+  const acceptIds = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
+  const maxRank = Math.max(0, ...Array.from(rank.values()));
+  for (const id of acceptIds) {
+    // If an accept state has no outgoing edges to other states, anchor it cleanly on the right
+    if (outAdj.get(id)!.length === 0 && id !== initial.id) {
+      rank.set(id, maxRank);
+    }
   }
 
-  const sortedLevels = Array.from(layers.keys()).sort((a, b) => a - b);
-  const colSpacing = sortedLevels.length > 10 ? 150 : sortedLevels.length > 5 ? 165 : 195;
-  const rowSpacing = machine.states.length > 14 ? 135 : 155;
-  const totalWidth = Math.max(0, sortedLevels.length - 1) * colSpacing;
+  // Group into columns by rank
+  const layerMap = new Map<number, string[]>();
+  for (const id of stateIds) {
+    const r = rank.get(id)!;
+    if (!layerMap.has(r)) layerMap.set(r, []);
+    layerMap.get(r)!.push(id);
+  }
+  const sortedRanks = Array.from(layerMap.keys()).sort((a, b) => a - b);
+  const layers: string[][] = sortedRanks.map((r) => layerMap.get(r)!);
+
+  // 4. Barycenter crossing minimization (8 forward & backward sweeps)
+  const orderIndex = new Map<string, number>();
+  const refreshOrder = () => {
+    layers.forEach((col) => col.forEach((id, idx) => orderIndex.set(id, idx)));
+  };
+  refreshOrder();
+
+  for (let pass = 0; pass < 8; pass++) {
+    // Left-to-right sweep using predecessors
+    for (let c = 1; c < layers.length; c++) {
+      const col = layers[c];
+      const bary = new Map<string, number>();
+      for (const id of col) {
+        const preds = inAdj.get(id)!.filter((p) => (rank.get(p) ?? 0) < sortedRanks[c]);
+        if (preds.length > 0) {
+          const avg = preds.reduce((sum, p) => sum + (orderIndex.get(p) ?? 0), 0) / preds.length;
+          bary.set(id, avg);
+        } else {
+          bary.set(id, orderIndex.get(id) ?? 0);
+        }
+      }
+      col.sort((a, b) => bary.get(a)! - bary.get(b)!);
+      refreshOrder();
+    }
+    // Right-to-left sweep using successors
+    for (let c = layers.length - 2; c >= 0; c--) {
+      const col = layers[c];
+      const bary = new Map<string, number>();
+      for (const id of col) {
+        const succs = outAdj.get(id)!.filter((s) => (rank.get(s) ?? 0) > sortedRanks[c]);
+        if (succs.length > 0) {
+          const avg = succs.reduce((sum, s) => sum + (orderIndex.get(s) ?? 0), 0) / succs.length;
+          bary.set(id, avg);
+        } else {
+          bary.set(id, orderIndex.get(id) ?? 0);
+        }
+      }
+      col.sort((a, b) => bary.get(a)! - bary.get(b)!);
+      refreshOrder();
+    }
+  }
+
+  // 5. Organic coordinate assignment: smooth horizontal flow + neighbor-centered vertical placement
+  const numCols = layers.length;
+  const colSpacing = numCols > 14 ? 128 : numCols > 8 ? 148 : numCols > 4 ? 175 : 205;
+  const rowSpacing = n > 16 ? 102 : 132;
+  const totalWidth = Math.max(0, numCols - 1) * colSpacing;
   const startX = 480 - totalWidth / 2;
   const centerY = 300;
 
-  const posMap = new Map<string, { x: number; y: number }>();
+  const yPos = new Map<string, number>();
+  const xPos = new Map<string, number>();
 
-  sortedLevels.forEach((lvl, colIdx) => {
-    const nodes = layers.get(lvl)!;
-    const totalHeight = Math.max(0, nodes.length - 1) * rowSpacing;
-    const startY = centerY - totalHeight / 2;
-    nodes.forEach((node, rowIdx) => {
-      posMap.set(node.id, {
-        x: Math.round(startX + colIdx * colSpacing),
-        y: Math.round(startY + rowIdx * rowSpacing),
-      });
+  // Initial symmetric Y placement per column
+  layers.forEach((col, cIdx) => {
+    const colH = Math.max(0, col.length - 1) * rowSpacing;
+    const topY = centerY - colH / 2;
+    col.forEach((id, rIdx) => {
+      // Subtle organic horizontal micro-offset when multiple states share a column
+      const staggerX = col.length > 2 ? (rIdx % 2 === 0 ? -10 : 10) : 0;
+      xPos.set(id, Math.round(startX + cIdx * colSpacing + staggerX));
+      yPos.set(id, topY + rIdx * rowSpacing);
     });
   });
 
+  // Relax Y positions toward connected neighbor averages while enforcing minimum vertical gap
+  const minGap = n > 16 ? 88 : 108;
+  for (let iter = 0; iter < 6; iter++) {
+    for (let c = 0; c < layers.length; c++) {
+      const col = layers[c];
+      const desired = col.map((id) => {
+        const neighbors = [
+          ...inAdj.get(id)!.filter((p) => (rank.get(p) ?? 0) !== sortedRanks[c]),
+          ...outAdj.get(id)!.filter((s) => (rank.get(s) ?? 0) !== sortedRanks[c]),
+        ];
+        if (neighbors.length === 0) return yPos.get(id)!;
+        const avg = neighbors.reduce((s, nb) => s + yPos.get(nb)!, 0) / neighbors.length;
+        return yPos.get(id)! * 0.35 + avg * 0.65;
+      });
+
+      // Enforce top-down minGap
+      for (let i = 1; i < desired.length; i++) {
+        if (desired[i] < desired[i - 1] + minGap) {
+          desired[i] = desired[i - 1] + minGap;
+        }
+      }
+      // Re-center column around desired mean while keeping ordering intact
+      const meanOld = col.reduce((s, id) => s + yPos.get(id)!, 0) / col.length;
+      const meanNew = desired.reduce((s, v) => s + v, 0) / desired.length;
+      const shift = (meanOld - meanNew) * 0.4;
+      col.forEach((id, i) => yPos.set(id, desired[i] + shift));
+    }
+  }
+
+  // Re-center vertically around centerY
+  const allYs = Array.from(yPos.values());
+  const midY = (Math.min(...allYs) + Math.max(...allYs)) / 2;
+  const dy = centerY - midY;
+
   return {
     ...machine,
-    states: machine.states.map((s) => {
-      const pos = posMap.get(s.id);
-      return pos ? { ...s, x: pos.x, y: pos.y } : s;
-    }),
+    states: machine.states.map((s) => ({
+      ...s,
+      x: Math.round(xPos.get(s.id) ?? s.x),
+      y: Math.round((yPos.get(s.id) ?? s.y) + dy),
+    })),
   };
 }
 
