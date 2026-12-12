@@ -1,17 +1,18 @@
 import React from 'react';
 
 interface BrandLogoProps {
-  /** Height of the unified brand lockup in px */
+  /** Height of the brand logo image in px */
   height?: number;
-  /** 'lockup' renders unified mark + wordmark in one SVG; 'icon' renders just the emblem */
+  /** 'lockup' renders the unified Logo + Wordmark PNG; 'icon' renders just the emblem PNG */
   variant?: 'lockup' | 'icon';
-  /** Use light ink for dark backgrounds (e.g. footer) */
+  /** Force the light-on-dark logo image (e.g., dark footer) */
   inverted?: boolean;
   className?: string;
 }
 
 /**
- * Unified Statecraft brand lockup — emblem and Space Grotesk wordmark rendered as one cohesive SVG.
+ * Renders Statecraft's generated brand image asset (unified Logo + Text lockup PNG).
+ * Automatically adapts between light and dark canvas themes with zero hardcoded SVG text.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   height = 30,
@@ -19,76 +20,46 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   inverted = false,
   className = '',
 }) => {
-  const strokePrimary = inverted ? '#f1f5f9' : 'currentColor';
-  const nodeFill = inverted ? '#0b181c' : 'var(--brand-node-fill, #ffffff)';
-  const accentRing = inverted ? '#2dd4bf' : '#0f766e';
-  const accentDot = inverted ? '#99f6e4' : '#14b8a6';
+  const isIcon = variant === 'icon';
+  const lightSrc = isIcon ? '/brand-icon-light.png' : '/brand-logo-light.png';
+  const darkSrc = isIcon ? '/brand-icon-dark.png' : '/brand-logo-dark.png';
+  const width = isIcon ? height : Math.round((height * 491) / 128);
 
-  if (variant === 'icon') {
+  if (inverted) {
     return (
-      <svg
-        width={height}
+      <img
+        src={darkSrc}
+        alt="Statecraft"
+        width={width}
         height={height}
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={`shrink-0 text-slate-950 dark:text-white ${className}`}
-        aria-label="Statecraft"
-      >
-        <path d="M17.5 36 A18 18 0 0 1 28 17.5" stroke={strokePrimary} strokeWidth="3.2" strokeLinecap="round" />
-        <path d="M24.2 15.8 L29.6 17.2 L26.8 21.8 Z" fill={strokePrimary} />
-        <path d="M41.5 22.5 A18 18 0 0 1 47 36.5" stroke={strokePrimary} strokeWidth="3.2" strokeLinecap="round" />
-        <path d="M50.2 33.8 L46.6 38.4 L43.4 33.8 Z" fill={strokePrimary} />
-        <path d="M38.2 49.2 A18 18 0 0 1 23 47.4" stroke={strokePrimary} strokeWidth="3.2" strokeLinecap="round" />
-        <path d="M24 51.2 L21 46.2 L26.5 45.6 Z" fill={strokePrimary} />
-        <circle cx="17" cy="43" r="7" fill={nodeFill} stroke={strokePrimary} strokeWidth="3.2" className={inverted ? '' : 'fill-white dark:fill-slate-950'} />
-        <circle cx="45.5" cy="44.5" r="7" fill={nodeFill} stroke={strokePrimary} strokeWidth="3.2" className={inverted ? '' : 'fill-white dark:fill-slate-950'} />
-        <circle cx="35.5" cy="17.5" r="9.2" fill={nodeFill} stroke={accentRing} strokeWidth="2.8" className={inverted ? '' : 'fill-white dark:fill-slate-950'} />
-        <circle cx="35.5" cy="17.5" r="5.6" fill="none" stroke={accentRing} strokeWidth="2.1" />
-        <circle cx="35.5" cy="17.5" r="2.4" fill={accentDot} />
-      </svg>
+        decoding="async"
+        style={{ height, width: 'auto' }}
+        className={`block shrink-0 select-none object-contain ${className}`}
+      />
     );
   }
 
-  const width = Math.round((height * 196) / 40);
-
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox="0 0 196 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={`shrink-0 select-none text-slate-950 dark:text-white ${className}`}
-      role="img"
-      aria-label="Statecraft"
-    >
-      <g transform="translate(2, 2) scale(0.5625)">
-        <path d="M17.5 36 A18 18 0 0 1 28 17.5" stroke={strokePrimary} strokeWidth="3.4" strokeLinecap="round" />
-        <path d="M24.2 15.8 L29.6 17.2 L26.8 21.8 Z" fill={strokePrimary} />
-        <path d="M41.5 22.5 A18 18 0 0 1 47 36.5" stroke={strokePrimary} strokeWidth="3.4" strokeLinecap="round" />
-        <path d="M50.2 33.8 L46.6 38.4 L43.4 33.8 Z" fill={strokePrimary} />
-        <path d="M38.2 49.2 A18 18 0 0 1 23 47.4" stroke={strokePrimary} strokeWidth="3.4" strokeLinecap="round" />
-        <path d="M24 51.2 L21 46.2 L26.5 45.6 Z" fill={strokePrimary} />
-        <circle cx="17" cy="43" r="7" fill={nodeFill} stroke={strokePrimary} strokeWidth="3.4" className={inverted ? '' : 'fill-white dark:fill-slate-950'} />
-        <circle cx="45.5" cy="44.5" r="7" fill={nodeFill} stroke={strokePrimary} strokeWidth="3.4" className={inverted ? '' : 'fill-white dark:fill-slate-950'} />
-        <circle cx="35.5" cy="17.5" r="9.2" fill={nodeFill} stroke={accentRing} strokeWidth="2.9" className={inverted ? '' : 'fill-white dark:fill-slate-950'} />
-        <circle cx="35.5" cy="17.5" r="5.6" fill="none" stroke={accentRing} strokeWidth="2.2" />
-        <circle cx="35.5" cy="17.5" r="2.4" fill={accentDot} />
-      </g>
-
-      <text
-        x="44"
-        y="27.5"
-        fill={strokePrimary}
-        fontFamily="'Space Grotesk', 'DM Sans', sans-serif"
-        fontWeight="700"
-        fontSize="24"
-        letterSpacing="-0.045em"
-      >
-        State<tspan className={inverted ? '' : 'fill-teal-700 dark:fill-teal-400'} fill={inverted ? accentRing : undefined}>craft</tspan>
-      </text>
-    </svg>
+    <span className={`inline-flex items-center shrink-0 select-none ${className}`}>
+      <img
+        src={lightSrc}
+        alt="Statecraft"
+        width={width}
+        height={height}
+        decoding="async"
+        style={{ height, width: 'auto' }}
+        className="block dark:hidden object-contain"
+      />
+      <img
+        src={darkSrc}
+        alt="Statecraft"
+        width={width}
+        height={height}
+        decoding="async"
+        style={{ height, width: 'auto' }}
+        className="hidden dark:block object-contain"
+      />
+    </span>
   );
 };
 

@@ -1,8 +1,16 @@
 /* Statecraft Service Worker — Static Asset & Font Caching */
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const STATIC_CACHE = `statecraft-static-${CACHE_VERSION}`;
 const FONT_CACHE = `statecraft-fonts-${CACHE_VERSION}`;
-const PRECACHE_URLS = ['/', '/favicon.svg', '/studio-preview.png', '/manifest.webmanifest'];
+const PRECACHE_URLS = [
+  '/',
+  '/favicon.svg',
+  '/brand-logo-light.png',
+  '/brand-logo-dark.png',
+  '/brand-icon-light.png',
+  '/studio-preview.png',
+  '/manifest.webmanifest',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

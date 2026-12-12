@@ -52,6 +52,7 @@ import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngin
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
 import { useTheme } from '../contexts/ThemeContext';
+import { decodeSharedMachine, encodeSharedMachine } from '../lib/shareCodec';
 import {
   loadSfxEnabled,
   playAcceptSfx,
@@ -188,13 +189,30 @@ export default function Simulator() {
     }
   }, [machines]);
 
-  // Handle URL query params (?example=... or ?demo=hero or ?shared=...)
+  // Handle URL query params (?s=... compact share, ?example=..., ?regex=..., or legacy ?m=...)
   useEffect(() => {
     const exampleId = searchParams.get('example');
     const demo = searchParams.get('demo');
+    const compactShare = searchParams.get('s');
     const shared = searchParams.get('m');
     const regexParam = searchParams.get('regex');
     const typeParam = searchParams.get('type') as RegexTargetType | null;
+
+    if (compactShare) {
+      const decoded = decodeSharedMachine(compactShare);
+      if (decoded) {
+        const fresh = cloneMachine(decoded);
+        setMachines((prev) => [fresh, ...prev]);
+        setActiveId(fresh.id);
+        setInputString(fresh.defaultInput ?? '');
+        if (fresh.regex) setInlineRegex(fresh.regex);
+        showToast(`Loaded shared machine "${fresh.name}"`);
+      } else {
+        showToast('Invalid or corrupted share link.');
+      }
+      setSearchParams({}, { replace: true });
+      return;
+    }
 
     if (regexParam) {
       const target: RegexTargetType =
@@ -656,11 +674,11 @@ export default function Simulator() {
 
   const handleShareLink = async () => {
     try {
-      const compact = { ...activeMachine, defaultInput: inputString };
-      const encoded = btoa(encodeURIComponent(JSON.stringify(compact)));
-      const shareUrl = `${window.location.origin}/simulator?m=${encoded}`;
+      const token = encodeSharedMachine(activeMachine, inputString);
+      const shareUrl = `${window.location.origin}/simulator?s=${token}`;
       await navigator.clipboard.writeText(shareUrl);
-      showToast('Shareable machine link copied to clipboard.');
+      playPopSfx(sfxEnabled);
+      showToast(`Compact share link copied (${shareUrl.length} chars).`);
     } catch {
       showToast('Could not copy link — try saving as JSON instead.');
     }
@@ -761,24 +779,23 @@ export default function Simulator() {
 
       {/* TOP FLOATING BAR */}
       <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
-        {/* Upper-Left Column: Separate Brand Logo Pill + Machine Bar (z-30) & Regex Builder Directly Below (z-10) */}
+        {/* Upper-Left Column: Stacked Vertically — Brand Logo Pill → Machine Bar Below (z-30) → Regex Builder Below (z-10) */}
         <div
-          className="pointer-events-auto flex flex-col items-start gap-2.5"
+          className="pointer-events-auto flex flex-col items-start gap-2"
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <div className="relative z-30 flex items-center gap-2">
-            {/* Standalone Brand Logo Pill linking home (separate from machine controls) */}
-            <Link
-              to="/"
-              className="flex items-center px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:opacity-85 transition-opacity"
-              title="Back to Statecraft landing page"
-              aria-label="Statecraft Home"
-            >
-              <BrandLogo height={24} />
-            </Link>
+          {/* Row 1: Standalone Brand Logo Pill linking home */}
+          <Link
+            to="/"
+            className="relative z-40 inline-flex items-center px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:opacity-85 transition-opacity"
+            title="Back to Statecraft landing page"
+            aria-label="Statecraft Home"
+          >
+            <BrandLogo height={26} />
+          </Link>
 
-            {/* Separate Machine Name, Type & Open Tabs Pill */}
-            <div className="relative flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+          {/* Row 2: Machine Name, Type & Open Tabs Pill directly below the logo */}
+          <div className="relative z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
 
           {/* Editable machine name */}
           {editingTitle ? (
@@ -913,11 +930,10 @@ export default function Simulator() {
                 </div>
               </div>
             )}
-            </div>
           </div>
           </div>
 
-          {/* Main Regex Builder Panel directly below upper-left machine pill (z-10 so menus above never clip) */}
+          {/* Row 3: Main Regex Builder Panel directly below upper-left machine pill (z-10 so menus above never clip) */}
           <div className="relative z-10 w-[310px] sm:w-[348px] rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_28px_rgba(15,23,42,0.07)] overflow-hidden">
             <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
