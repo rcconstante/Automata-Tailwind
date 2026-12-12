@@ -14,13 +14,15 @@ import Article from './pages/Article';
 import Pricing from './pages/Pricing';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
+import { LightLogin } from './components/ui/sign-in';
 
 function AppShell() {
   const location = useLocation();
   const isFullViewportStudio = location.pathname === '/simulator';
+  const isAuthPage = location.pathname === '/sign-in' || location.pathname === '/sign-up';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF9] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-white dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100">
       {!isFullViewportStudio && <Header />}
       <main className="flex-1">
         <Routes>
@@ -32,12 +34,14 @@ function AppShell() {
           <Route path="/articles" element={<Articles />} />
           <Route path="/article/:id" element={<Article />} />
           <Route path="/pricing" element={<Pricing />} />
+          <Route path="/sign-in" element={<LightLogin />} />
+          <Route path="/sign-up" element={<LightLogin />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {!isFullViewportStudio && <Footer />}
+      {!isFullViewportStudio && !isAuthPage && <Footer />}
       <AccountModal />
       <CookieBanner />
     </div>

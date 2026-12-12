@@ -16,13 +16,13 @@ import {
   FlowConnectionIcon,
   FolderOpenIcon,
   HelpCircleIcon,
-  Home09Icon,
   ImageDownload02Icon,
   Layers01Icon,
   Loading03Icon,
   Maximize02Icon,
   Moon02Icon,
   Share08Icon,
+  SparklesIcon,
   Sun03Icon,
   ZoomInAreaIcon,
   ZoomOutAreaIcon,
@@ -30,7 +30,7 @@ import {
 import { AppIcon } from '../components/AppIcon';
 import { BrandLogo } from '../components/BrandLogo';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
-import { BarMode, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
+import { RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import {
   BatchTestsModal,
   CommandItem,
@@ -46,7 +46,7 @@ import {
   simulateMachine,
   validateMachineStructure,
 } from '../engine/automataEngine';
-import { compileRegexToMachine } from '../engine/regexEngine';
+import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngine';
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
 import { useTheme } from '../contexts/ThemeContext';
@@ -117,13 +117,15 @@ export default function Simulator() {
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const [barMode, setBarMode] = useState<BarMode>('tape');
   const [inlineRegex, setInlineRegex] = useState<string>(
-    () => activeMachine?.regex ?? '(aa+bb)(a+b)*(aba+bab+bbb+aaa)(ab+ba)*(bb+aa)(a+b)*(a*ba*ba*)(bab+bba+bbb+aba)(a+b)*'
+    () => activeMachine?.regex ?? '(a+b)*aba'
   );
   const [inlineRegexTarget, setInlineRegexTarget] = useState<RegexTargetType>('DFA');
+  const [regexPanelOpen, setRegexPanelOpen] = useState(true);
   const [isCompiling, setIsCompiling] = useState(false);
   const [compilingLabel, setCompilingLabel] = useState('Compiling & rendering automaton…');
+
+  const inlineRegexValid = useMemo(() => validateRegexSyntax(inlineRegex), [inlineRegex]);
 
   const [tool, setTool] = useState<CanvasTool>('select');
   const [zoom, setZoom] = useState(1);
@@ -368,7 +370,6 @@ export default function Simulator() {
               compiled,
               `Rendered ${target === 'eNFA' ? 'ε-NFA' : target} (${compiled.states.length} states, ${compiled.transitions.length} edges)`
             );
-            setBarMode('tape');
           } catch (err) {
             showToast(err instanceof Error ? err.message : 'Failed to compile regular expression.');
           } finally {
@@ -665,21 +666,19 @@ export default function Simulator() {
 
       {/* TOP FLOATING BAR */}
       <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
-        {/* Top-Left Brand + Home + Machine Selector Pill */}
+        {/* Upper-Left Column: Full-Fledged Brand Lockup + Machine Pill & Main Regex Card Directly Below */}
         <div
-          className="pointer-events-auto relative flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
+          className="pointer-events-auto flex flex-col items-start gap-2.5"
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Back to Statecraft landing page"
-          >
-            <BrandLogo size={20} showWordmark={false} />
-            <AppIcon icon={Home09Icon} size={15} />
-          </Link>
-
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
+          <div className="relative flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+            <Link
+              to="/"
+              className="flex items-center hover:opacity-80 transition-opacity pr-2 border-r border-slate-200 dark:border-slate-800"
+              title="Back to Statecraft"
+            >
+              <BrandLogo height={24} />
+            </Link>
 
           {/* Editable machine name */}
           {editingTitle ? (
@@ -815,16 +814,98 @@ export default function Simulator() {
               </div>
             )}
           </div>
+          </div>
+
+          {/* Main Regex Builder Panel directly below upper-left brand pill */}
+          <div className="w-[310px] sm:w-[348px] rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_28px_rgba(15,23,42,0.07)] overflow-hidden">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800/80">
+              <div className="flex items-center gap-2">
+                <AppIcon icon={CodeIcon} size={14} className="text-teal-700 dark:text-teal-400" />
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Regex Builder
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                {(['DFA', 'NFA', 'eNFA'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setInlineRegexTarget(t)}
+                    className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold transition-colors ${
+                      inlineRegexTarget === t
+                        ? 'bg-teal-600 text-white'
+                        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {t === 'eNFA' ? 'ε-NFA' : t}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setRegexPanelOpen((o) => !o)}
+                  className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  title={regexPanelOpen ? 'Collapse regex bar' : 'Expand regex bar'}
+                >
+                  <AppIcon
+                    icon={ArrowDown01Icon}
+                    size={13}
+                    className={`transition-transform ${regexPanelOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {regexPanelOpen && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (inlineRegexValid.valid && !isCompiling) {
+                    handleCompileRegexAsync(inlineRegex, inlineRegexTarget);
+                  }
+                }}
+                className="p-2.5 space-y-1.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={inlineRegex}
+                    onChange={(e) => setInlineRegex(e.target.value)}
+                    placeholder="(a+b)*aba"
+                    className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border font-mono text-xs bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                      inlineRegexValid.valid
+                        ? 'border-slate-200 dark:border-slate-700 focus:ring-teal-500/35'
+                        : 'border-rose-400 focus:ring-rose-500/30'
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inlineRegexValid.valid || isCompiling}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 disabled:opacity-45 text-white text-xs font-semibold transition-colors shrink-0"
+                  >
+                    <AppIcon
+                      icon={isCompiling ? Loading03Icon : SparklesIcon}
+                      size={13}
+                      className={isCompiling ? 'animate-spin' : ''}
+                    />
+                    <span>Build</span>
+                  </button>
+                </div>
+                {!inlineRegexValid.valid && inlineRegex.trim() !== '' && (
+                  <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400 px-0.5">
+                    {inlineRegexValid.error}
+                  </p>
+                )}
+              </form>
+            )}
+          </div>
         </div>
 
-        {/* Top-Center Floating Dark Tape / Inline Regex Bar */}
+        {/* Top-Center Floating Dark Tape Runner */}
         <div
           className="pointer-events-auto hidden md:block"
           onMouseDown={(e) => e.stopPropagation()}
         >
           <TapeBar
-            mode={barMode}
-            onModeChange={setBarMode}
             input={inputString}
             onInputChange={(val) => {
               setInputString(val);
@@ -851,12 +932,11 @@ export default function Simulator() {
               setIsPlaying(false);
               setCurrentStepIdx(0);
             }}
-            regexText={inlineRegex}
-            onRegexTextChange={setInlineRegex}
-            regexTarget={inlineRegexTarget}
-            onRegexTargetChange={setInlineRegexTarget}
-            onCompileRegex={handleCompileRegexAsync}
-            isCompiling={isCompiling}
+            onQuickCompileRegex={(pat, target) => {
+              setInlineRegex(pat);
+              setInlineRegexTarget(target);
+              handleCompileRegexAsync(pat, target);
+            }}
           />
         </div>
 
@@ -983,12 +1063,10 @@ export default function Simulator() {
 
       {/* Mobile TapeBar */}
       <div
-        className="md:hidden fixed top-16 left-3 right-3 z-20 flex justify-center"
+        className="md:hidden fixed top-36 left-3 right-3 z-20 flex justify-center"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <TapeBar
-          mode={barMode}
-          onModeChange={setBarMode}
           input={inputString}
           onInputChange={(val) => {
             setInputString(val);
@@ -1015,12 +1093,11 @@ export default function Simulator() {
             setIsPlaying(false);
             setCurrentStepIdx(0);
           }}
-          regexText={inlineRegex}
-          onRegexTextChange={setInlineRegex}
-          regexTarget={inlineRegexTarget}
-          onRegexTargetChange={setInlineRegexTarget}
-          onCompileRegex={handleCompileRegexAsync}
-          isCompiling={isCompiling}
+          onQuickCompileRegex={(pat, target) => {
+            setInlineRegex(pat);
+            setInlineRegexTarget(target);
+            handleCompileRegexAsync(pat, target);
+          }}
         />
       </div>
 

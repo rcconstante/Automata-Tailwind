@@ -2,40 +2,113 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
 @layer base {
   :root {
-    --color-primary: #0f766e;
-    --color-secondary: #14b8a6;
-    --color-accent: #0ea5e9;
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 175 77% 26%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 215 16% 45%;
+    --accent: 210 20% 96%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 214 20% 90%;
+    --input: 214 20% 90%;
+    --ring: 175 77% 26%;
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+    --radius: 0.5rem;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 175 77% 26%;
+
     --color-background: #fafaf9;
-    --grid-minor: rgba(15, 23, 42, 0.045);
-    --grid-major: rgba(15, 23, 42, 0.09);
+    --grid-minor: rgba(15, 23, 42, 0.042);
+    --grid-major: rgba(15, 23, 42, 0.085);
   }
 
-  :root.dark {
-    --color-primary: #2dd4bf;
-    --color-secondary: #14b8a6;
-    --color-accent: #38bdf8;
+  .dark {
+    --background: 222 36% 7%;
+    --foreground: 210 20% 98%;
+    --card: 222 30% 10%;
+    --card-foreground: 210 20% 98%;
+    --popover: 222 30% 10%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 173 66% 50%;
+    --primary-foreground: 222 47% 9%;
+    --secondary: 217 24% 15%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 217 24% 15%;
+    --muted-foreground: 215 16% 65%;
+    --accent: 217 24% 15%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 217 24% 17%;
+    --input: 217 24% 17%;
+    --ring: 173 66% 50%;
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 173 66% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 173 66% 50%;
+
     --color-background: #0b0f17;
-    --grid-minor: rgba(148, 163, 184, 0.06);
-    --grid-major: rgba(148, 163, 184, 0.12);
+    --grid-minor: rgba(148, 163, 184, 0.055);
+    --grid-major: rgba(148, 163, 184, 0.11);
+  }
+
+  * {
+    @apply border-border;
   }
 
   html {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-[#FAFAF9] text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100;
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    @apply bg-background text-foreground;
   }
 
   code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 }
 
-/* Architectural graph-paper grid background */
+/* Studio architectural graph-paper canvas */
 .bg-blueprint-grid {
   background-color: var(--color-background);
   background-image:
@@ -46,41 +119,65 @@
   background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
 }
 
+/* Terrio-inspired calm editorial hero subtle masked grid */
+.sc-landing-hero {
+  position: relative;
+  isolation: isolate;
+}
+.sc-landing-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 64% 44% at 50% 24%, rgba(15, 118, 110, 0.08), transparent);
+}
+.sc-landing-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 52px 52px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 28%, black 8%, transparent 88%);
+}
+.dark .sc-landing-hero::after {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+}
+
 /* Prose styling for Articles & Legal pages */
 .prose-article h2 {
   @apply text-2xl font-bold text-slate-900 dark:text-white mt-8 mb-3 tracking-tight;
 }
-
 .prose-article h3 {
   @apply text-lg font-semibold text-slate-900 dark:text-white mt-6 mb-2;
 }
-
 .prose-article p {
   @apply text-slate-600 dark:text-slate-300 leading-relaxed mb-4;
 }
-
 .prose-article ul {
   @apply list-disc list-inside space-y-1.5 text-slate-600 dark:text-slate-300 mb-5;
 }
-
 .prose-article code {
   @apply px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-teal-800 dark:text-teal-300 text-sm font-mono;
 }
 
-/* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
   @apply bg-slate-300 dark:bg-slate-700 rounded-full;
 }
-
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-slate-400 dark:bg-slate-600;
 }

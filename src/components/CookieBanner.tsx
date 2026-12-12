@@ -7,19 +7,22 @@ const COOKIE_CONSENT_KEY = 'statecraft-cookie-consent-v1';
 
 export default function CookieBanner() {
   const [visible, setVisible] = useState(false);
+  const [suppressForPreview] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1'
+  );
 
   useEffect(() => {
+    if (suppressForPreview) return;
     try {
       const saved = localStorage.getItem(COOKIE_CONSENT_KEY);
       if (!saved) {
-        // Show smoothly right after initial mount/load
         const timer = setTimeout(() => setVisible(true), 350);
         return () => clearTimeout(timer);
       }
     } catch {
       setVisible(true);
     }
-  }, []);
+  }, [suppressForPreview]);
 
   const saveChoice = (choice: 'accepted' | 'essential') => {
     try {
