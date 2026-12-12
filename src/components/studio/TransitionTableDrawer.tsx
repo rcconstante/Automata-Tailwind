@@ -17,11 +17,20 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
   machine,
   activeStep,
 }) => {
-  const { alphabet, stateById, initialState, acceptStates } = useMemo(() => {
+  const { alphabet, outputAlphabet, stateById, initialState, acceptStates } = useMemo(() => {
     const symSet = new Set<string>();
+    const outSet = new Set<string>();
     for (const t of machine.transitions) {
       for (const s of t.symbols) {
         symSet.add(s);
+      }
+      if (machine.type === 'Mealy' && t.output && t.output.trim() !== '') {
+        outSet.add(t.output.trim());
+      }
+    }
+    if (machine.type === 'Moore') {
+      for (const st of machine.states) {
+        if (st.output && st.output.trim() !== '') outSet.add(st.output.trim());
       }
     }
     const sortedAlphabet = Array.from(symSet).sort((a, b) => {
@@ -32,7 +41,13 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
     const map = new Map(machine.states.map((s) => [s.id, s]));
     const init = machine.states.find((s) => s.isInitial) ?? null;
     const accepts = machine.states.filter((s) => s.isAccept);
-    return { alphabet: sortedAlphabet, stateById: map, initialState: init, acceptStates: accepts };
+    return {
+      alphabet: sortedAlphabet,
+      outputAlphabet: Array.from(outSet).sort(),
+      stateById: map,
+      initialState: init,
+      acceptStates: accepts,
+    };
   }, [machine]);
 
   if (!open) return null;
@@ -57,7 +72,9 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
             </h3>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-            M = (Q, Σ, δ, {initialState?.label ?? 'q0'}, F)
+            {machine.type === 'Mealy' || machine.type === 'Moore'
+              ? `M = (Q, Σ, Δ, δ, λ, ${initialState?.label ?? 'q0'})`
+              : `M = (Q, Σ, δ, ${initialState?.label ?? 'q0'}, F)`}
           </p>
         </div>
         <button
@@ -84,12 +101,21 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
           {alphabet.filter((s) => s !== EPSILON).join(', ') || '∅'}
           {'}'}
         </div>
-        <div className="truncate">
-          <span className="text-slate-400">F = </span>
-          {'{'}
-          {acceptStates.map((s) => s.label).join(', ') || '∅'}
-          {'}'}
-        </div>
+        {machine.type === 'Mealy' || machine.type === 'Moore' ? (
+          <div className="truncate">
+            <span className="text-slate-400">Δ = </span>
+            {'{'}
+            {outputAlphabet.join(', ') || '∅'}
+            {'}'}
+          </div>
+        ) : (
+          <div className="truncate">
+            <span className="text-slate-400">F = </span>
+            {'{'}
+            {acceptStates.map((s) => s.label).join(', ') || '∅'}
+            {'}'}
+          </div>
+        )}
       </div>
 
       {/* Matrix / Rules Body */}
@@ -138,6 +164,11 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
                 <th className="py-1.5 px-2 font-semibold sticky left-0 bg-white dark:bg-slate-900">
                   State
                 </th>
+                {machine.type === 'Moore' && (
+                  <th className="py-1.5 px-2 font-semibold text-center text-teal-600 dark:text-teal-400">
+                    λ(q)
+                  </th>
+                )}
                 {alphabet.map((sym) => (
                   <th key={sym} className="py-1.5 px-2 font-semibold text-center">
                     {sym}
@@ -162,30 +193,42 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
                       {st.isAccept ? '*' : ''}
                       {st.label}
                     </td>
+                    {machine.type === 'Moore' && (
+                      <td className="py-1.5 px-2 text-center font-bold text-teal-700 dark:text-teal-300 whitespace-nowrap">
+                        {st.output || EPSILON}
+                      </td>
+                    )}
                     {alphabet.map((sym) => {
                       const matchingEdges = machine.transitions.filter(
                         (t) => t.from === st.id && t.symbols.includes(sym)
                       );
-                      const targets = matchingEdges
-                        .map((t) => stateById.get(t.to)?.label ?? t.to)
-                        .filter((v, i, arr) => arr.indexOf(v) === i);
                       const cellActive = matchingEdges.some((e) => activeTransitionIds.has(e.id));
+                      const displayVal = (() => {
+                        if (matchingEdges.length === 0) return '∅';
+                        if (machine.type === 'Mealy') {
+                          const e = matchingEdges[0];
+                          const targetLabel = stateById.get(e.to)?.label ?? e.to;
+                          return `${targetLabel} / ${e.output || EPSILON}`;
+                        }
+                        const targets = matchingEdges
+                          .map((t) => stateById.get(t.to)?.label ?? t.to)
+                          .filter((v, i, arr) => arr.indexOf(v) === i);
+                        return machine.type === 'DFA' || machine.type === 'Moore'
+                          ? targets[0]
+                          : `{${targets.join(',')}}`;
+                      })();
                       return (
                         <td
                           key={sym}
                           className={`py-1.5 px-2 text-center whitespace-nowrap ${
                             cellActive
                               ? 'bg-teal-500/20 text-teal-800 dark:text-teal-200 font-bold rounded'
-                              : targets.length === 0
+                              : matchingEdges.length === 0
                               ? 'text-slate-300 dark:text-slate-600'
                               : ''
                           }`}
                         >
-                          {targets.length === 0
-                            ? '∅'
-                            : machine.type === 'DFA'
-                            ? targets[0]
-                            : `{${targets.join(',')}}`}
+                          {displayVal}
                         </td>
                       );
                     })}

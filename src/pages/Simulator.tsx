@@ -54,6 +54,11 @@ import {
   simulateMachine,
   validateMachineStructure,
 } from '../engine/automataEngine';
+import {
+  convertMealyToMoore,
+  convertMooreToMealy,
+  isTransducerType,
+} from '../engine/transducerEngine';
 import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngine';
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
@@ -92,6 +97,21 @@ const TYPE_BADGE: Record<MachineType, { label: string; className: string }> = {
     label: 'PDA',
     className:
       'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800',
+  },
+  TM: {
+    label: 'TM',
+    className:
+      'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-800',
+  },
+  Mealy: {
+    label: 'Mealy',
+    className:
+      'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/70 dark:text-cyan-300 dark:border-cyan-800',
+  },
+  Moore: {
+    label: 'Moore',
+    className:
+      'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/70 dark:text-violet-300 dark:border-violet-800',
   },
 };
 
@@ -558,8 +578,24 @@ export default function Simulator() {
       type,
       defaultInput: '0101',
       states: [
-        { id: 'q0', label: 'q0', x: 360, y: 280, isInitial: true, isAccept: false },
-        { id: 'q1', label: 'q1', x: 560, y: 280, isInitial: false, isAccept: true },
+        {
+          id: 'q0',
+          label: 'q0',
+          x: 360,
+          y: 280,
+          isInitial: true,
+          isAccept: false,
+          ...(type === 'Moore' ? { output: '0' } : {}),
+        },
+        {
+          id: 'q1',
+          label: 'q1',
+          x: 560,
+          y: 280,
+          isInitial: false,
+          isAccept: !isTransducerType(type),
+          ...(type === 'Moore' ? { output: '1' } : {}),
+        },
       ],
       transitions: [
         {
@@ -568,6 +604,7 @@ export default function Simulator() {
           to: 'q1',
           symbols: ['0'],
           ...(type === 'PDA' ? { pop: 'ε', push: 'A' } : {}),
+          ...(type === 'Mealy' ? { output: '1' } : {}),
         },
       ],
     };
@@ -768,7 +805,9 @@ export default function Simulator() {
     }
   };
 
-  const handleConvert = (action: 'nfa-to-dfa' | 'enfa-to-nfa' | 'minimize' | 'layout') => {
+  const handleConvert = (
+    action: 'nfa-to-dfa' | 'enfa-to-nfa' | 'minimize' | 'moore-to-mealy' | 'mealy-to-moore' | 'layout'
+  ) => {
     setOpenConvertMenu(false);
     if (action === 'layout') {
       const laidOut = autoLayoutMachine(activeMachine);
@@ -777,7 +816,27 @@ export default function Simulator() {
       showToast('Auto-arranged states cleanly.');
       return;
     }
-    if (activeMachine.type === 'PDA') {
+    if (action === 'moore-to-mealy') {
+      if (activeMachine.type !== 'Moore') {
+        showToast('Switch to a Moore machine to convert to Mealy.');
+        return;
+      }
+      const res = convertMooreToMealy(activeMachine);
+      openMachineInNewTab(res, `Converted Moore → Mealy (${res.states.length} states).`);
+      playBuildSfx(sfxEnabled);
+      return;
+    }
+    if (action === 'mealy-to-moore') {
+      if (activeMachine.type !== 'Mealy') {
+        showToast('Switch to a Mealy machine to convert to Moore.');
+        return;
+      }
+      const res = autoLayoutMachine(convertMealyToMoore(activeMachine));
+      openMachineInNewTab(res, `Converted Mealy → Moore (${res.states.length} states).`);
+      playBuildSfx(sfxEnabled);
+      return;
+    }
+    if (activeMachine.type === 'PDA' || isTransducerType(activeMachine.type) || activeMachine.type === 'TM') {
       showToast('Finite automaton conversions apply to DFA, NFA, and ε-NFA.');
       return;
     }
@@ -827,6 +886,8 @@ export default function Simulator() {
       { id: 'nfa-dfa', group: 'Convert', label: 'Convert NFA / ε-NFA → DFA (Subset Construction)', action: () => handleConvert('nfa-to-dfa') },
       { id: 'enfa-nfa', group: 'Convert', label: 'Eliminate ε-transitions (ε-NFA → NFA)', action: () => handleConvert('enfa-to-nfa') },
       { id: 'min-dfa', group: 'Convert', label: 'Minimize DFA (Partition Refinement)', action: () => handleConvert('minimize') },
+      { id: 'moore-mealy', group: 'Convert', label: 'Convert Moore → Mealy Transducer', action: () => handleConvert('moore-to-mealy') },
+      { id: 'mealy-moore', group: 'Convert', label: 'Convert Mealy → Moore Transducer', action: () => handleConvert('mealy-to-moore') },
       { id: 'layout', group: 'Canvas', label: 'Auto-Layout States', action: () => handleConvert('layout') },
       { id: 'fit', group: 'Canvas', label: 'Fit Diagram to Screen', action: () => fitToView() },
       { id: 'export-png', group: 'Export', label: 'Export Diagram as PNG (2x)', action: handleExportPng },
@@ -837,6 +898,8 @@ export default function Simulator() {
       { id: 'share', group: 'File', label: 'Copy Shareable Link', action: handleShareLink },
       { id: 'new-dfa', group: 'Workspace', label: 'New Blank DFA Tab', action: () => handleCreateBlank('DFA') },
       { id: 'new-pda', group: 'Workspace', label: 'New Blank PDA Tab', action: () => handleCreateBlank('PDA') },
+      { id: 'new-mealy', group: 'Workspace', label: 'New Blank Mealy Transducer Tab', action: () => handleCreateBlank('Mealy') },
+      { id: 'new-moore', group: 'Workspace', label: 'New Blank Moore Transducer Tab', action: () => handleCreateBlank('Moore') },
       { id: 'theme', group: 'View', label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Canvas`, action: toggleTheme },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -925,12 +988,25 @@ export default function Simulator() {
             </button>
 
             {openTypeMenu && (
-              <div className="absolute left-0 top-full mt-2 w-40 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 z-50">
-                {(['DFA', 'NFA', 'eNFA', 'PDA'] as MachineType[]).map((t) => (
+              <div className="absolute left-0 top-full mt-2 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 z-50">
+                {(['DFA', 'NFA', 'eNFA', 'PDA', 'Mealy', 'Moore'] as MachineType[]).map((t) => (
                   <button
                     key={t}
                     onClick={() => {
-                      updateActiveMachine({ ...activeMachine, type: t });
+                      const patchedStates =
+                        t === 'Moore'
+                          ? activeMachine.states.map((s) => ({ ...s, output: s.output ?? '0' }))
+                          : activeMachine.states;
+                      const patchedTransitions =
+                        t === 'Mealy'
+                          ? activeMachine.transitions.map((e) => ({ ...e, output: e.output ?? '0' }))
+                          : activeMachine.transitions;
+                      updateActiveMachine({
+                        ...activeMachine,
+                        type: t,
+                        states: patchedStates,
+                        transitions: patchedTransitions,
+                      });
                       setOpenTypeMenu(false);
                     }}
                     className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 ${
@@ -1110,6 +1186,7 @@ export default function Simulator() {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <TapeBar
+          machineType={activeMachine.type}
           input={inputString}
           onInputChange={(val) => {
             setInputString(val);
@@ -1426,27 +1503,51 @@ export default function Simulator() {
         {/* Convert Dropdown (placed outside overflow-x-auto track so it never clips!) */}
         {openConvertMenu && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
-            <button
-              onClick={() => handleConvert('nfa-to-dfa')}
-              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-            >
-              <div className="font-medium">NFA / ε-NFA → DFA</div>
-              <div className="text-[10px] text-slate-400">Subset construction</div>
-            </button>
-            <button
-              onClick={() => handleConvert('enfa-to-nfa')}
-              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-            >
-              <div className="font-medium">ε-NFA → NFA</div>
-              <div className="text-[10px] text-slate-400">Eliminate epsilon transitions</div>
-            </button>
-            <button
-              onClick={() => handleConvert('minimize')}
-              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-            >
-              <div className="font-medium">Minimize DFA</div>
-              <div className="text-[10px] text-slate-400">Merge equivalent states</div>
-            </button>
+            {isTransducerType(activeMachine.type) ? (
+              <>
+                {activeMachine.type === 'Moore' ? (
+                  <button
+                    onClick={() => handleConvert('moore-to-mealy')}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="font-medium">Moore → Mealy</div>
+                    <div className="text-[10px] text-slate-400">Move state outputs onto edges</div>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleConvert('mealy-to-moore')}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="font-medium">Mealy → Moore</div>
+                    <div className="text-[10px] text-slate-400">Split states by incoming output</div>
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => handleConvert('nfa-to-dfa')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">NFA / ε-NFA → DFA</div>
+                  <div className="text-[10px] text-slate-400">Subset construction</div>
+                </button>
+                <button
+                  onClick={() => handleConvert('enfa-to-nfa')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">ε-NFA → NFA</div>
+                  <div className="text-[10px] text-slate-400">Eliminate epsilon transitions</div>
+                </button>
+                <button
+                  onClick={() => handleConvert('minimize')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">Minimize DFA</div>
+                  <div className="text-[10px] text-slate-400">Merge equivalent states</div>
+                </button>
+              </>
+            )}
             <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
             <button
               onClick={() => handleConvert('layout')}

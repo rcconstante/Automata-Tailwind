@@ -51,24 +51,32 @@ export function computeEdgeGeometry(
   allTransitions: TransitionEdge[],
   allStates: StateNode[] = []
 ): ComputedEdgeGeometry {
-  // Self-loop
+  // Self-loop (supports multiple parallel self-loops, e.g. Mealy/PDA distinct rules on same state)
   if (from.id === to.id) {
     const r = STATE_RADIUS;
-    const startAngle = (-122 * Math.PI) / 180;
-    const endAngle = (-58 * Math.PI) / 180;
+    const selfLoops = allTransitions.filter((t) => t.from === from.id && t.to === from.id);
+    const selfIdx = Math.max(0, selfLoops.findIndex((t) => t.id === edge.id));
+    const isBottom = selfIdx % 2 === 1;
+    const tier = Math.floor(selfIdx / 2);
+    const spread = 36 + tier * 14;
+    const height = 76 + tier * 24;
+    const dir = isBottom ? 1 : -1;
+
+    const startAngle = (dir * 122 * Math.PI) / 180;
+    const endAngle = (dir * 58 * Math.PI) / 180;
     const sx = from.x + r * Math.cos(startAngle);
     const sy = from.y + r * Math.sin(startAngle);
     const ex = from.x + (r + 3) * Math.cos(endAngle);
     const ey = from.y + (r + 3) * Math.sin(endAngle);
-    const c1x = from.x - 36;
-    const c1y = from.y - 76;
-    const c2x = from.x + 36;
-    const c2y = from.y - 76;
+    const c1x = from.x - spread;
+    const c1y = from.y + dir * height;
+    const c2x = from.x + spread;
+    const c2y = from.y + dir * height;
 
     return {
       path: `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${ex} ${ey}`,
       labelX: from.x,
-      labelY: from.y - 68,
+      labelY: from.y + dir * (height - 8),
       isSelfLoop: true,
     };
   }

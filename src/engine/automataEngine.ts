@@ -5,6 +5,11 @@ import {
   StateNode,
   TransitionEdge,
 } from './types';
+import {
+  isTransducerType,
+  simulateTransducer,
+  validateTransducerStructure,
+} from './transducerEngine';
 
 export const EPSILON = 'ε';
 
@@ -23,6 +28,16 @@ export function formatTransitionLabel(edge: TransitionEdge, type: AutomatonMachi
     const pop = edge.pop && edge.pop.trim() !== '' ? edge.pop : EPSILON;
     const push = edge.push && edge.push.trim() !== '' ? edge.push : EPSILON;
     return `${syms}, ${pop} → ${push}`;
+  }
+  if (type === 'Mealy') {
+    const out = edge.output !== undefined && edge.output.trim() !== '' ? edge.output : EPSILON;
+    return `${syms} / ${out}`;
+  }
+  if (type === 'TM') {
+    if (edge.tmRules && edge.tmRules.length > 0) {
+      return edge.tmRules.map((r) => `${r.read}→${r.write},${r.move}`).join(' | ');
+    }
+    return `${syms} → ${syms}, R`;
   }
   return syms;
 }
@@ -80,6 +95,10 @@ export function simulateMachine(machine: AutomatonMachine, rawInput: string): Si
 
   if (machine.type === 'PDA') {
     return simulatePDA(machine, symbols, initialStates[0]);
+  }
+
+  if (isTransducerType(machine.type)) {
+    return simulateTransducer(machine, rawInput);
   }
 
   const startIds = initialStates.map((s) => s.id);
@@ -326,20 +345,27 @@ function simulatePDA(
 
 export function runBatchTests(
   machine: AutomatonMachine,
-  inputs: { input: string; expected?: boolean }[]
+  inputs: { input: string; expected?: boolean; expectedOutput?: string }[]
 ): BatchTestResult[] {
-  return inputs.map(({ input, expected }) => {
+  return inputs.map(({ input, expected, expectedOutput }) => {
     const steps = simulateMachine(machine, input);
     const last = steps[steps.length - 1];
     const finalLabels = last.activeStateIds.map(
       (id) => machine.states.find((s) => s.id === id)?.label ?? id
     );
+    const output = last.outputSoFar;
+    const accepted =
+      expectedOutput !== undefined
+        ? last.status === 'accepted' && output === expectedOutput
+        : last.status === 'accepted';
     return {
       input,
-      accepted: last.status === 'accepted',
+      accepted,
       stepsCount: Math.max(0, steps.length - 1),
       finalStates: finalLabels,
       expected,
+      ...(output !== undefined ? { output } : {}),
+      ...(expectedOutput !== undefined ? { expectedOutput } : {}),
     };
   });
 }
@@ -348,6 +374,10 @@ export function runBatchTests(
  * Validate structural properties of a machine.
  */
 export function validateMachineStructure(machine: AutomatonMachine): string[] {
+  if (isTransducerType(machine.type)) {
+    return validateTransducerStructure(machine);
+  }
+
   const warnings: string[] = [];
   const initials = machine.states.filter((s) => s.isInitial);
   if (initials.length === 0) {
@@ -1057,7 +1087,7 @@ export function autoLayoutMachine(machine: AutomatonMachine): AutomatonMachine {
  * Find a shortest accepted string for a finite automaton via BFS.
  */
 export function findShortestAcceptedString(machine: AutomatonMachine): string | null {
-  if (machine.type === 'PDA') return null;
+  if (machine.type === 'PDA' || machine.type === 'TM' || isTransducerType(machine.type)) return null;
   const initial = machine.states.find((s) => s.isInitial);
   if (!initial) return null;
 

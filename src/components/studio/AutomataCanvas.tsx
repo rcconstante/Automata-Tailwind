@@ -89,6 +89,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
   const [edgeSymbolsText, setEdgeSymbolsText] = useState('');
   const [edgePopText, setEdgePopText] = useState('');
   const [edgePushText, setEdgePushText] = useState('');
+  const [edgeOutputText, setEdgeOutputText] = useState('');
 
   // Clear selection if selected item disappeared (e.g. switched machine)
   useEffect(() => {
@@ -106,6 +107,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
       setEdgeSymbolsText(edge.symbols.join(', '));
       setEdgePopText(edge.pop ?? EPSILON);
       setEdgePushText(edge.push ?? EPSILON);
+      setEdgeOutputText(edge.output ?? '0');
     }
   }, [selectedEdgeId, machine.transitions]);
 
@@ -169,6 +171,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
       y: snappedY,
       isInitial: machine.states.length === 0,
       isAccept: false,
+      ...(machine.type === 'Moore' ? { output: '0' } : {}),
     };
     onChange({
       ...machine,
@@ -181,8 +184,10 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
 
   const createOrSelectEdge = (fromId: string, toId: string) => {
     if (readonly || !onChange) return;
+    // Allow parallel edges for Mealy, PDA, and TM (different outputs or stack/tape rules on same state pair)
+    const allowParallel = machine.type === 'Mealy' || machine.type === 'PDA' || machine.type === 'TM';
     const existing = machine.transitions.find((t) => t.from === fromId && t.to === toId);
-    if (existing) {
+    if (existing && !allowParallel) {
       setSelectedEdgeId(existing.id);
       setSelectedStateId(null);
       return;
@@ -197,6 +202,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
       to: toId,
       symbols: [defaultSymbol],
       ...(machine.type === 'PDA' ? { pop: EPSILON, push: EPSILON } : {}),
+      ...(machine.type === 'Mealy' ? { output: '0' } : {}),
     };
 
     onChange({
@@ -247,7 +253,8 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
     id: string,
     rawSymbols: string,
     rawPop?: string,
-    rawPush?: string
+    rawPush?: string,
+    rawOutput?: string
   ) => {
     if (readonly || !onChange) return;
     const parsed = rawSymbols
@@ -267,6 +274,11 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                 ? {
                     pop: normalizeSymbol(rawPop ?? t.pop ?? EPSILON),
                     push: normalizeSymbol(rawPush ?? t.push ?? EPSILON),
+                  }
+                : {}),
+              ...(machine.type === 'Mealy'
+                ? {
+                    output: (rawOutput ?? t.output ?? '').trim() || EPSILON,
                   }
                 : {}),
             }
@@ -409,7 +421,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
   const simStatus = activeStep?.status ?? 'ready';
   const hasStepMotion = Boolean(activeStep && activeStep.stepIndex > 0 && stepAnimKey > 0);
   const rippleDelayMs = Math.round(animDurationMs * 0.62);
-  const consumedTokenLabel = activeStep?.consumedSymbol || EPSILON;
+  const consumedTokenLabel = activeStep?.consumedSymbol || activeStep?.symbolRead || EPSILON;
 
   // Precompute active edge geometries so traveling tokens can glide smoothly along the exact SVG paths
   const activeAnimatedEdges: { id: string; path: string }[] = [];
@@ -850,22 +862,61 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                     />
                   )}
 
-                  {/* State label */}
-                  <text
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    className={`font-mono text-[13px] font-medium pointer-events-none ${
-                      isAcceptedFinal
-                        ? 'fill-emerald-800 dark:fill-emerald-200'
-                        : isRejectedFinal
-                        ? 'fill-rose-800 dark:fill-rose-200'
-                        : isActive
-                        ? 'fill-teal-800 dark:fill-teal-200'
-                        : 'fill-slate-800 dark:fill-slate-100'
-                    }`}
-                  >
-                    {state.label}
-                  </text>
+                  {/* State label (Moore splits circle cleanly into label / λ(q) output) */}
+                  {machine.type === 'Moore' ? (
+                    <>
+                      <line
+                        x1={-(STATE_RADIUS - 5)}
+                        y1={2}
+                        x2={STATE_RADIUS - 5}
+                        y2={2}
+                        strokeWidth={1}
+                        className="stroke-slate-300 dark:stroke-slate-600 pointer-events-none"
+                      />
+                      <text
+                        y={-8}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className={`font-mono text-[11.5px] font-semibold pointer-events-none ${
+                          isAcceptedFinal
+                            ? 'fill-emerald-800 dark:fill-emerald-200'
+                            : isActive
+                            ? 'fill-teal-800 dark:fill-teal-200'
+                            : 'fill-slate-800 dark:fill-slate-100'
+                        }`}
+                      >
+                        {state.label}
+                      </text>
+                      <text
+                        y={12}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className={`font-mono text-[11px] font-bold pointer-events-none ${
+                          isAcceptedFinal
+                            ? 'fill-emerald-600 dark:fill-emerald-300'
+                            : 'fill-teal-700 dark:fill-teal-300'
+                        }`}
+                      >
+                        {state.output || '0'}
+                      </text>
+                    </>
+                  ) : (
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className={`font-mono text-[13px] font-medium pointer-events-none ${
+                        isAcceptedFinal
+                          ? 'fill-emerald-800 dark:fill-emerald-200'
+                          : isRejectedFinal
+                          ? 'fill-rose-800 dark:fill-rose-200'
+                          : isActive
+                          ? 'fill-teal-800 dark:fill-teal-200'
+                          : 'fill-slate-800 dark:fill-slate-100'
+                      }`}
+                    >
+                      {state.label}
+                    </text>
+                  )}
                 </g>
               </g>
             );
@@ -945,14 +996,27 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                     dur={`${animDurationMs + 160}ms`}
                     fill="freeze"
                   />
-                  <circle r={17} fill={glowColor} opacity={0.34} />
-                  <circle r={11.5} fill={sparkColor} opacity={0.42} />
-                  <circle r={9.5} fill={orbFill} stroke="#FFFFFF" strokeWidth={2} />
+                  <circle r={consumedTokenLabel.length > 2 ? 19 : 17} fill={glowColor} opacity={0.34} />
+                  <circle r={consumedTokenLabel.length > 2 ? 13.5 : 11.5} fill={sparkColor} opacity={0.42} />
+                  {consumedTokenLabel.length > 2 ? (
+                    <rect
+                      x={-16}
+                      y={-10}
+                      width={32}
+                      height={20}
+                      rx={10}
+                      fill={orbFill}
+                      stroke="#FFFFFF"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <circle r={9.5} fill={orbFill} stroke="#FFFFFF" strokeWidth={2} />
+                  )}
                   <text
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill="#FFFFFF"
-                    className="font-mono text-[10px] font-bold"
+                    className="font-mono text-[9.5px] font-bold"
                   >
                     {consumedTokenLabel}
                   </text>
@@ -996,11 +1060,26 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             type="text"
             value={selectedState.label}
             onChange={(e) => updateState(selectedState.id, { label: e.target.value.slice(0, 8) })}
-            className="w-full px-2.5 py-1.5 mb-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+            className="w-full px-2.5 py-1.5 mb-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
             placeholder="Label"
           />
 
-          <div className="grid grid-cols-2 gap-1.5 mb-2">
+          {machine.type === 'Moore' && (
+            <div className="mb-2">
+              <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                Moore Output λ({selectedState.label})
+              </label>
+              <input
+                type="text"
+                value={selectedState.output ?? ''}
+                onChange={(e) => updateState(selectedState.id, { output: e.target.value.slice(0, 6) })}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs text-teal-700 dark:text-teal-300 font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                placeholder="0"
+              />
+            </div>
+          )}
+
+          <div className={`grid ${machine.type === 'Mealy' || machine.type === 'Moore' ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5 mb-2`}>
             <button
               onClick={() => updateState(selectedState.id, { isInitial: !selectedState.isInitial })}
               className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
@@ -1012,17 +1091,19 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
               <AppIcon icon={Flag02Icon} size={14} />
               Start
             </button>
-            <button
-              onClick={() => updateState(selectedState.id, { isAccept: !selectedState.isAccept })}
-              className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
-                selectedState.isAccept
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <AppIcon icon={CheckmarkCircle02Icon} size={14} />
-              Accept
-            </button>
+            {machine.type !== 'Mealy' && machine.type !== 'Moore' && (
+              <button
+                onClick={() => updateState(selectedState.id, { isAccept: !selectedState.isAccept })}
+                className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
+                  selectedState.isAccept
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                <AppIcon icon={CheckmarkCircle02Icon} size={14} />
+                Accept
+              </button>
+            )}
           </div>
 
           <button
@@ -1085,14 +1166,14 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
               className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
               placeholder="0, 1"
             />
-            {machine.type !== 'DFA' && (
+            {machine.type !== 'DFA' && machine.type !== 'Mealy' && machine.type !== 'Moore' && (
               <button
                 onClick={() => {
                   const next = edgeSymbolsText.trim()
                     ? `${edgeSymbolsText}, ${EPSILON}`
                     : EPSILON;
                   setEdgeSymbolsText(next);
-                  commitEdgeChanges(selectedEdge.id, next, edgePopText, edgePushText);
+                  commitEdgeChanges(selectedEdge.id, next, edgePopText, edgePushText, edgeOutputText);
                 }}
                 className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/50"
                 title="Insert epsilon (ε)"
@@ -1101,6 +1182,30 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
               </button>
             )}
           </div>
+
+          {machine.type === 'Mealy' && (
+            <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+              <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                Output Symbol (λ)
+              </label>
+              <input
+                type="text"
+                value={edgeOutputText}
+                onChange={(e) => {
+                  setEdgeOutputText(e.target.value);
+                  commitEdgeChanges(
+                    selectedEdge.id,
+                    edgeSymbolsText,
+                    edgePopText,
+                    edgePushText,
+                    e.target.value
+                  );
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                placeholder="0"
+              />
+            </div>
+          )}
 
           {machine.type === 'PDA' && (
             <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">

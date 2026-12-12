@@ -41,8 +41,12 @@ export function exportMachineToLatexTikz(machine: AutomatonMachine): string {
     const opts = ['state'];
     if (s.isInitial) opts.push('initial');
     if (s.isAccept) opts.push('accepting');
+    const nodeText =
+      machine.type === 'Moore'
+        ? `${escapeLatex(s.label)} / ${escapeLatex(s.output ?? '0')}`
+        : escapeLatex(s.label);
     lines.push(
-      `  \\node[${opts.join(', ')}] (${texId}) at (${xCm}, ${yCm}) {$${escapeLatex(s.label)}$};`
+      `  \\node[${opts.join(', ')}] (${texId}) at (${xCm}, ${yCm}) {$${nodeText}$};`
     );
   });
 
@@ -77,9 +81,12 @@ export function exportMachineToLatexTikz(machine: AutomatonMachine): string {
  */
 export function exportMachineToDot(machine: AutomatonMachine): string {
   const safeName = machine.name.replace(/[^a-zA-Z0-9_]/g, '_') || 'Automaton';
+  const stateDisplay = (s: AutomatonMachine['states'][number]) =>
+    machine.type === 'Moore' ? `${s.label} / ${s.output ?? '0'}` : s.label;
+
   const acceptLabels = machine.states
     .filter((s) => s.isAccept)
-    .map((s) => `"${s.label}"`)
+    .map((s) => `"${stateDisplay(s)}"`)
     .join(' ');
   const initialState = machine.states.find((s) => s.isInitial);
 
@@ -97,7 +104,7 @@ export function exportMachineToDot(machine: AutomatonMachine): string {
 
   if (initialState) {
     lines.push('  __start [shape=point, width=0.01];');
-    lines.push(`  __start -> "${initialState.label}";`);
+    lines.push(`  __start -> "${stateDisplay(initialState)}";`);
   }
 
   for (const t of machine.transitions) {
@@ -105,7 +112,7 @@ export function exportMachineToDot(machine: AutomatonMachine): string {
     const to = machine.states.find((s) => s.id === t.to);
     if (!from || !to) continue;
     const raw = formatTransitionLabel(t, machine.type).replace(/"/g, '\\"');
-    lines.push(`  "${from.label}" -> "${to.label}" [label="${raw || EPSILON}"];`);
+    lines.push(`  "${stateDisplay(from)}" -> "${stateDisplay(to)}" [label="${raw || EPSILON}"];`);
   }
 
   lines.push('}');

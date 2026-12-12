@@ -169,6 +169,78 @@ export const EXAMPLE_MACHINES: AutomatonMachine[] = [
       { input: 'abab', expected: false },
     ],
   },
+  {
+    id: 'mealy-twos-complement',
+    name: "Binary 2's Complement",
+    type: 'Mealy',
+    description: 'Mealy transducer reading binary LSB-first: copies bits through the first 1, then inverts every subsequent bit.',
+    defaultInput: '00101',
+    states: [
+      { id: 'q0', label: 'q0', x: 300, y: 270, isInitial: true, isAccept: false },
+      { id: 'q1', label: 'q1', x: 580, y: 270, isInitial: false, isAccept: false },
+    ],
+    transitions: [
+      { id: 'mt1', from: 'q0', to: 'q0', symbols: ['0'], output: '0' },
+      { id: 'mt2', from: 'q0', to: 'q1', symbols: ['1'], output: '1' },
+      { id: 'mt3', from: 'q1', to: 'q1', symbols: ['0'], output: '1' },
+      { id: 'mt4', from: 'q1', to: 'q1', symbols: ['1'], output: '0' },
+    ],
+    sampleTests: [
+      { input: '00101', expected: true, expectedOutput: '00110' },
+      { input: '0000', expected: true, expectedOutput: '0000' },
+      { input: '1011', expected: true, expectedOutput: '1100' },
+      { input: '0100', expected: true, expectedOutput: '0111' },
+    ],
+  },
+  {
+    id: 'mealy-01-detector',
+    name: '"01" Pattern Detector',
+    type: 'Mealy',
+    description: 'Emits 1 immediately whenever the input stream finishes the substring "01", and 0 otherwise.',
+    defaultInput: '10101101',
+    states: [
+      { id: 'q0', label: 'q0', x: 290, y: 270, isInitial: true, isAccept: false },
+      { id: 'q1', label: 'q1', x: 590, y: 270, isInitial: false, isAccept: false },
+    ],
+    transitions: [
+      { id: 'd1', from: 'q0', to: 'q0', symbols: ['1'], output: '0' },
+      { id: 'd2', from: 'q0', to: 'q1', symbols: ['0'], output: '0' },
+      { id: 'd3', from: 'q1', to: 'q1', symbols: ['0'], output: '0' },
+      { id: 'd4', from: 'q1', to: 'q0', symbols: ['1'], output: '1' },
+    ],
+    sampleTests: [
+      { input: '10101101', expected: true, expectedOutput: '00101001' },
+      { input: '01', expected: true, expectedOutput: '01' },
+      { input: '0001', expected: true, expectedOutput: '0001' },
+      { input: '1110', expected: true, expectedOutput: '0000' },
+    ],
+  },
+  {
+    id: 'moore-11-detector',
+    name: '"11" Sequence Detector',
+    type: 'Moore',
+    description: 'Moore transducer whose states emit 1 whenever two consecutive 1s have just been read.',
+    defaultInput: '0110111',
+    states: [
+      { id: 'q0', label: 'q0', x: 230, y: 270, isInitial: true, isAccept: false, output: '0' },
+      { id: 'q1', label: 'q1', x: 470, y: 270, isInitial: false, isAccept: false, output: '0' },
+      { id: 'q2', label: 'q2', x: 710, y: 270, isInitial: false, isAccept: false, output: '1' },
+    ],
+    transitions: [
+      { id: 'mo1', from: 'q0', to: 'q0', symbols: ['0'] },
+      { id: 'mo2', from: 'q0', to: 'q1', symbols: ['1'] },
+      { id: 'mo3', from: 'q1', to: 'q0', symbols: ['0'] },
+      { id: 'mo4', from: 'q1', to: 'q2', symbols: ['1'] },
+      { id: 'mo5', from: 'q2', to: 'q0', symbols: ['0'] },
+      { id: 'mo6', from: 'q2', to: 'q2', symbols: ['1'] },
+    ],
+    sampleTests: [
+      { input: '0110111', expected: true, expectedOutput: '00010011' },
+      { input: '11', expected: true, expectedOutput: '001' },
+      { input: '1010', expected: true, expectedOutput: '00000' },
+      { input: '1111', expected: true, expectedOutput: '00111' },
+    ],
+  },
 ];
 
 export const HERO_DEMO_MACHINE: AutomatonMachine = {

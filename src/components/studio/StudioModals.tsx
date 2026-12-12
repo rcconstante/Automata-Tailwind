@@ -23,6 +23,9 @@ const MACHINE_BADGE_STYLES: Record<AutomatonMachine['type'], string> = {
   NFA: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
   eNFA: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
   PDA: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+  TM: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
+  Mealy: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
+  Moore: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
 };
 
 const REGEX_PRESETS = [
@@ -294,7 +297,7 @@ export const BatchTestsModal: React.FC<BatchTestsModalProps> = ({
       .filter((line, idx, arr) => !(line === '' && arr.length === 1 && rawText === ''))
       .map((input) => {
         const match = machine.sampleTests?.find((s) => s.input === input);
-        return { input, expected: match?.expected };
+        return { input, expected: match?.expected, expectedOutput: match?.expectedOutput };
       });
     return runBatchTests(machine, items);
   }, [open, rawText, machine]);
@@ -397,15 +400,32 @@ export const BatchTestsModal: React.FC<BatchTestsModalProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-medium ${
-                          res.accepted
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                        }`}
-                      >
-                        {res.accepted ? 'ACCEPT' : 'REJECT'}
-                      </span>
+                      {machine.type === 'Mealy' || machine.type === 'Moore' ? (
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-semibold ${
+                            res.accepted
+                              ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
+                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                          }`}
+                          title={
+                            res.expectedOutput !== undefined
+                              ? `Expected output: ${res.expectedOutput}`
+                              : 'Produced output'
+                          }
+                        >
+                          {res.output !== undefined ? `→ ${res.output || 'ε'}` : 'HALT'}
+                        </span>
+                      ) : (
+                        <span
+                          className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-medium ${
+                            res.accepted
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                          }`}
+                        >
+                          {res.accepted ? 'ACCEPT' : 'REJECT'}
+                        </span>
+                      )}
                       <button
                         onClick={() => {
                           onTraceInput(res.input);

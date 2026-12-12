@@ -12,13 +12,14 @@ import {
   SparklesIcon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '../AppIcon';
-import { SimulationStep } from '../../engine/types';
+import { MachineType, SimulationStep } from '../../engine/types';
 import { validateRegexSyntax } from '../../engine/regexEngine';
 
 export type RegexTargetType = 'DFA' | 'NFA' | 'eNFA';
 export type PlaybackSpeed = 0.5 | 1 | 2;
 
 interface TapeBarProps {
+  machineType?: MachineType;
   input: string;
   onInputChange: (next: string) => void;
   currentStepIndex: number;
@@ -39,6 +40,7 @@ function looksLikeRegex(text: string): boolean {
 }
 
 export const TapeBar: React.FC<TapeBarProps> = ({
+  machineType,
   input,
   onInputChange,
   currentStepIndex,
@@ -66,8 +68,10 @@ export const TapeBar: React.FC<TapeBarProps> = ({
   const chars = input.split('');
   const maxStep = Math.max(0, totalSteps - 1);
   const status = activeStep?.status ?? 'ready';
+  const isTransducer = machineType === 'Mealy' || machineType === 'Moore';
+  const outputChars = (activeStep?.outputSoFar ?? '').split('');
   const tapeLooksLikeRegex =
-    !!onQuickCompileRegex && looksLikeRegex(input) && validateRegexSyntax(input).valid;
+    !isTransducer && !!onQuickCompileRegex && looksLikeRegex(input) && validateRegexSyntax(input).valid;
 
   return (
     <div className="flex flex-col items-center gap-2 max-w-[94vw]">
@@ -238,12 +242,12 @@ export const TapeBar: React.FC<TapeBarProps> = ({
           {status === 'accepted' ? (
             <>
               <AppIcon icon={CheckmarkCircle02Icon} size={14} className="text-emerald-400" />
-              <span>Accepted</span>
+              <span>{isTransducer ? 'Done' : 'Accepted'}</span>
             </>
           ) : status === 'rejected' ? (
             <>
               <AppIcon icon={CancelCircleIcon} size={14} className="text-rose-400" />
-              <span>Rejected</span>
+              <span>{isTransducer ? 'Halted' : 'Rejected'}</span>
             </>
           ) : status === 'running' ? (
             <>
@@ -258,6 +262,44 @@ export const TapeBar: React.FC<TapeBarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Live Transducer Output Tape Ribbon (Mealy & Moore) */}
+      {isTransducer && (
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#141722]/95 text-slate-100 border border-slate-800/90 shadow-[0_8px_24px_rgba(15,23,42,0.18)] max-w-full overflow-x-auto [scrollbar-width:none]">
+          <span className="font-mono text-[10px] font-semibold tracking-widest text-teal-400 uppercase select-none shrink-0">
+            Output
+          </span>
+          <div className="flex items-center gap-1">
+            {outputChars.length === 0 ? (
+              <span className="font-mono text-[11px] text-slate-500 px-1.5">ε</span>
+            ) : (
+              outputChars.slice(-14).map((ch, idx, arr) => {
+                const isLatest =
+                  idx === arr.length - 1 &&
+                  Boolean(activeStep?.outputProduced) &&
+                  (currentStepIndex > 0 || machineType === 'Moore');
+                return (
+                  <span
+                    key={`${idx}-${ch}-${outputChars.length}`}
+                    className={`inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-md font-mono text-[11px] font-semibold border transition-all ${
+                      isLatest
+                        ? 'bg-teal-500/25 text-teal-200 border-teal-400/70 shadow-[0_0_10px_rgba(20,184,166,0.35)] scale-105'
+                        : 'bg-slate-800/80 text-slate-200 border-slate-700/80'
+                    }`}
+                  >
+                    {ch}
+                  </span>
+                );
+              })
+            )}
+          </div>
+          {outputChars.length > 0 && (
+            <span className="font-mono text-[10px] text-slate-400 pl-1 border-l border-slate-800 shrink-0">
+              len {outputChars.length}
+            </span>
+          )}
+        </div>
+      )}
 
       {tapeLooksLikeRegex && onQuickCompileRegex && (
         <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/95 text-slate-200 border border-teal-500/40 shadow-lg text-xs">
