@@ -103,7 +103,7 @@ export const TapeBar: React.FC<TapeBarProps> = ({
                 ε (empty)
               </span>
             ) : (() => {
-              const WINDOW = 9;
+              const WINDOW = 7;
               const headIdx = Math.max(0, currentStepIndex - 1);
               const start =
                 chars.length <= WINDOW
@@ -253,9 +253,7 @@ export const TapeBar: React.FC<TapeBarProps> = ({
           ) : (
             <>
               <AppIcon icon={Clock01Icon} size={14} className="text-slate-400" />
-              <span>
-                Ready <span className="text-slate-500">{chars.length} symbols</span>
-              </span>
+              <span>Ready</span>
             </>
           )}
         </div>

@@ -16,7 +16,6 @@ import {
   FlowConnectionIcon,
   FolderOpenIcon,
   HelpCircleIcon,
-  Home01Icon,
   ImageDownload02Icon,
   Layers01Icon,
   Loading03Icon,
@@ -31,6 +30,7 @@ import {
   ZoomOutAreaIcon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '../components/AppIcon';
+import { BrandLogo } from '../components/BrandLogo';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
 import { PlaybackSpeed, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import {
@@ -761,21 +761,24 @@ export default function Simulator() {
 
       {/* TOP FLOATING BAR */}
       <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
-        {/* Upper-Left Column: Compact Home Button + Machine Pill (z-30) & Regex Builder Directly Below (z-10) */}
+        {/* Upper-Left Column: Separate Brand Logo Pill + Machine Bar (z-30) & Regex Builder Directly Below (z-10) */}
         <div
           className="pointer-events-auto flex flex-col items-start gap-2.5"
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <div className="relative z-30 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+          <div className="relative z-30 flex items-center gap-2">
+            {/* Standalone Brand Logo Pill linking home (separate from machine controls) */}
             <Link
               to="/"
-              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Back to landing page"
-              aria-label="Back to landing page"
+              className="flex items-center px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:opacity-85 transition-opacity"
+              title="Back to Statecraft landing page"
+              aria-label="Statecraft Home"
             >
-              <AppIcon icon={Home01Icon} size={16} />
+              <BrandLogo height={24} />
             </Link>
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
+
+            {/* Separate Machine Name, Type & Open Tabs Pill */}
+            <div className="relative flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
 
           {/* Editable machine name */}
           {editingTitle ? (
@@ -796,7 +799,7 @@ export default function Simulator() {
             <button
               type="button"
               onClick={() => setEditingTitle(true)}
-              className="text-xs font-semibold text-slate-900 dark:text-white hover:text-teal-700 dark:hover:text-teal-300 max-w-[140px] truncate px-1"
+              className="text-xs font-semibold text-slate-900 dark:text-white hover:text-teal-700 dark:hover:text-teal-300 max-w-[116px] truncate px-1"
               title="Click to rename machine"
             >
               {activeMachine.name}
@@ -842,8 +845,8 @@ export default function Simulator() {
 
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
 
-          {/* Workspace Tabs Dropdown */}
-          <div className="relative">
+          {/* Workspace Tabs Dropdown (positioned relative to the machine pill so it never clips off-screen) */}
+          <div>
             <button
               type="button"
               onClick={() => {
@@ -857,7 +860,7 @@ export default function Simulator() {
             </button>
 
             {openTabsMenu && (
-              <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden z-50">
+              <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden z-50">
                 <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Open Machines
@@ -910,6 +913,7 @@ export default function Simulator() {
                 </div>
               </div>
             )}
+            </div>
           </div>
           </div>
 
