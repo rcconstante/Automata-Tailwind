@@ -1,5 +1,5 @@
 /* Statecraft Service Worker — Static Asset & Font Caching */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const STATIC_CACHE = `statecraft-static-${CACHE_VERSION}`;
 const FONT_CACHE = `statecraft-fonts-${CACHE_VERSION}`;
 const PRECACHE_URLS = [

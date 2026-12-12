@@ -14,22 +14,28 @@ import Footer from './components/Footer';
 import AccountModal from './components/AccountModal';
 import CookieBanner from './components/CookieBanner';
 import Home from './pages/Home';
+import Learn from './pages/Learn';
+import Articles from './pages/Articles';
+import Article from './pages/Article';
+import Pricing from './pages/Pricing';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
+import { Loader } from './components/ui/loader';
 
-// Route-level code splitting so the landing page loads minimal JS
+// Only split the heavy interactive Studio playground so static pages render instantaneously with zero loading spinner
 const Simulator = lazy(() => import('./pages/Simulator'));
-const Learn = lazy(() => import('./pages/Learn'));
-const Articles = lazy(() => import('./pages/Articles'));
-const Article = lazy(() => import('./pages/Article'));
-const Pricing = lazy(() => import('./pages/Pricing'));
-const Terms = lazy(() => import('./pages/Terms'));
-const Privacy = lazy(() => import('./pages/Privacy'));
 
-function RouteFallback() {
+function StudioRouteFallback() {
   return (
-    <div className="min-h-[60vh] flex items-center justify-center bg-white">
-      <div className="flex items-center gap-2.5 text-sm font-medium text-slate-500">
-        <span className="w-2.5 h-2.5 rounded-full bg-teal-600 animate-pulse" />
-        Loading…
+    <div className="h-[100dvh] w-full flex flex-col items-center justify-center gap-3.5 bg-blueprint-grid">
+      <Loader shape="swirl" variant="dither" size="default" color="#0D9488" speed={1.25} />
+      <div className="text-center">
+        <div className="text-xs font-semibold text-slate-900 dark:text-white tracking-tight">
+          Opening Statecraft Studio
+        </div>
+        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+          Initializing automata engine &amp; canvas
+        </div>
       </div>
     </div>
   );
@@ -80,23 +86,28 @@ function AppShell() {
     >
       {!isFullViewportStudio && <Header />}
       <main className="flex-1">
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/simulator" element={<Simulator />} />
-            <Route path="/fsm-creator" element={<Navigate to="/simulator" replace />} />
-            <Route path="/learn" element={<Learn />} />
-            <Route path="/about" element={<Navigate to="/learn" replace />} />
-            <Route path="/articles" element={<Articles />} />
-            <Route path="/article/:id" element={<Article />} />
-            <Route path="/pricing" element={<Pricing />} />
-            <Route path="/sign-in" element={<AuthRouteRedirect mode="signin" />} />
-            <Route path="/sign-up" element={<AuthRouteRedirect mode="signup" />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route
+            path="/simulator"
+            element={
+              <Suspense fallback={<StudioRouteFallback />}>
+                <Simulator />
+              </Suspense>
+            }
+          />
+          <Route path="/fsm-creator" element={<Navigate to="/simulator" replace />} />
+          <Route path="/learn" element={<Learn />} />
+          <Route path="/about" element={<Navigate to="/learn" replace />} />
+          <Route path="/articles" element={<Articles />} />
+          <Route path="/article/:id" element={<Article />} />
+          <Route path="/pricing" element={<Pricing />} />
+          <Route path="/sign-in" element={<AuthRouteRedirect mode="signin" />} />
+          <Route path="/sign-up" element={<AuthRouteRedirect mode="signup" />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
       {!isFullViewportStudio && <Footer />}
       <AccountModal />

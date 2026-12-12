@@ -55,11 +55,11 @@ const STATES = [
   'trace-0',
   'trace-1',
   'trace-2',
-  'trace-3',
   'trace-accept',
   'pda-dark',
   'pda-tests',
   'studio-convert',
+  'studio-export',
   'studio-share',
 ];
 

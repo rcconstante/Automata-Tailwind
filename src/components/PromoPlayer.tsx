@@ -34,7 +34,7 @@ export const PromoPlayer: React.FC<PromoPlayerProps> = ({
   const [captionsOn, setCaptionsOn] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(44);
+  const [duration, setDuration] = useState(60);
   const [userPaused, setUserPaused] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 

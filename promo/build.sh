@@ -25,17 +25,15 @@ if [ "$1" = "--preview" ]; then
   exit 0
 fi
 
-node core/render/video.mjs "$HERE" --fps 30 --workers 4 --size 1920x1080 --q "n=3" --out "$HERE/output/pic-1080p.mp4"
+node core/render/video.mjs "$HERE" --fps 30 --workers 4 --size 1920x1080 --q "n=4" --out "$HERE/output/pic-1080p.mp4"
 ffmpeg -y -loglevel error -i "$HERE/output/pic-1080p.mp4" -i "$HERE/audio/mix-en.wav" -map 0:v:0 -map 1:a:0 \
-  -c:v libx264 -profile:v high -level:v 4.1 -pix_fmt yuv420p -crf 23 -preset slow -maxrate 2600k -bufsize 5200k \
+  -c:v libx264 -profile:v high -level:v 4.1 -pix_fmt yuv420p -crf 24 -preset slow -maxrate 2100k -bufsize 4200k \
   -c:a aac -b:a 160k -ar 48000 -shortest \
   -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1 \
   -movflags +faststart "$HERE/output/statecraft-promo.mp4"
 rm -f "$HERE/output/pic-1080p.mp4"
 
-node core/render/still.mjs "$HERE" --out "$HERE/output/poster_tmp" --size 1920x1080 --q "n=3" 15.2
-cp "$HERE/output/poster_tmp/t_15.2.jpg" "$HERE/poster.jpg"
-rm -rf "$HERE/output/poster_tmp"
+ffmpeg -y -loglevel error -ss 28.75 -i "$HERE/output/statecraft-promo.mp4" -vframes 1 -q:v 2 "$HERE/poster.jpg"
 
 mkdir -p "$HERE/../public/videos"
 cp "$HERE/output/statecraft-promo.mp4" "$HERE/../public/videos/statecraft-promo.mp4"

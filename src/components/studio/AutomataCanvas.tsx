@@ -83,6 +83,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
     cursorX: number;
     cursorY: number;
   } | null>(null);
+  const [hoveredStateId, setHoveredStateId] = useState<string | null>(null);
 
   // Edge symbol input state for selected edge
   const [edgeSymbolsText, setEdgeSymbolsText] = useState('');
@@ -462,11 +463,22 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             viewBox="0 0 10 10"
             refX="8.5"
             refY="5"
-            markerWidth="7"
-            markerHeight="7"
+            markerWidth="7.5"
+            markerHeight="7.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0D9488" />
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#14B8A6" />
+          </marker>
+          <marker
+            id="arrow-active-accept"
+            viewBox="0 0 10 10"
+            refX="8.5"
+            refY="5"
+            markerWidth="7.5"
+            markerHeight="7.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#10B981" />
           </marker>
           <marker
             id="arrow-selected"
@@ -479,13 +491,32 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
           >
             <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0EA5E9" />
           </marker>
-          <filter id="sc-token-glow" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="2.5" result="blur" />
+          <filter id="sc-edge-glow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="4.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <filter id="sc-token-glow" x="-85%" y="-85%" width="270%" height="270%">
+            <feGaussianBlur stdDeviation="4.2" result="blurOuter" />
+            <feGaussianBlur stdDeviation="1.8" result="blurInner" />
+            <feMerge>
+              <feMergeNode in="blurOuter" />
+              <feMergeNode in="blurInner" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <radialGradient id="sc-orb-grad-teal" cx="35%" cy="32%" r="70%">
+            <stop offset="0%" stopColor="#99F6E4" />
+            <stop offset="45%" stopColor="#14B8A6" />
+            <stop offset="100%" stopColor="#0F766E" />
+          </radialGradient>
+          <radialGradient id="sc-orb-grad-accept" cx="35%" cy="32%" r="70%">
+            <stop offset="0%" stopColor="#A7F3D0" />
+            <stop offset="45%" stopColor="#10B981" />
+            <stop offset="100%" stopColor="#047857" />
+          </radialGradient>
         </defs>
 
         {/* Transparent background hit target */}
@@ -511,6 +542,9 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             return (
               <g
                 key={edge.id}
+                data-edge-id={edge.id}
+                data-edge-from={edge.from}
+                data-edge-to={edge.to}
                 className={readonly ? '' : 'cursor-pointer group'}
                 onMouseDown={(e) => {
                   if (readonly) return;
@@ -522,42 +556,77 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                 {/* Wide invisible hit target for easy selection */}
                 <path d={geo.path} fill="none" stroke="transparent" strokeWidth={16} />
                 <path
+                  data-edge-path="true"
                   d={geo.path}
                   fill="none"
-                  strokeWidth={isActive ? 2.2 : isSelected ? 2.2 : 1.5}
+                  strokeWidth={isActive ? 2.4 : isSelected ? 2.2 : 1.5}
                   strokeLinecap="round"
                   className={
                     isActive
-                      ? 'stroke-teal-600/35 dark:stroke-teal-400/35 transition-colors'
+                      ? simStatus === 'accepted'
+                        ? 'stroke-emerald-500/40 dark:stroke-emerald-400/40 transition-colors'
+                        : 'stroke-teal-500/40 dark:stroke-teal-400/40 transition-colors'
                       : isSelected
                       ? 'stroke-sky-500 transition-colors'
                       : 'stroke-slate-400 dark:stroke-slate-500 group-hover:stroke-slate-700 dark:group-hover:stroke-slate-300 transition-colors'
                   }
                   markerEnd={
                     isActive
-                      ? 'url(#arrow-active)'
+                      ? simStatus === 'accepted'
+                        ? 'url(#arrow-active-accept)'
+                        : 'url(#arrow-active)'
                       : isSelected
                       ? 'url(#arrow-selected)'
                       : 'url(#arrow-default)'
                   }
                 />
 
-                {/* Animated sweeping energy beam along fired transition */}
+                {/* Layer 1: Luminous ambient under-glow along the active edge curve */}
+                {isActive && (
+                  <path
+                    key={`glow-${edge.id}-${stepAnimKey}`}
+                    d={geo.path}
+                    fill="none"
+                    strokeLinecap="round"
+                    filter="url(#sc-edge-glow)"
+                    style={{ '--sc-anim-dur': `${animDurationMs}ms` } as React.CSSProperties}
+                    className={`pointer-events-none ${
+                      hasStepMotion ? 'sc-edge-glow-pulse' : 'opacity-35'
+                    } ${
+                      simStatus === 'accepted'
+                        ? 'stroke-emerald-400 dark:stroke-emerald-300'
+                        : 'stroke-teal-400 dark:stroke-teal-300'
+                    }`}
+                    strokeWidth={8}
+                  />
+                )}
+
+                {/* Layer 2: Directional sweeping energy beam synchronized with forward/backward motion */}
                 {isActive && (
                   <path
                     key={`beam-${edge.id}-${stepAnimKey}`}
                     d={geo.path}
                     pathLength={100}
                     fill="none"
-                    strokeWidth={2.8}
+                    strokeWidth={3.1}
                     strokeLinecap="round"
                     style={{ '--sc-anim-dur': `${animDurationMs}ms` } as React.CSSProperties}
-                    className={
+                    className={`pointer-events-none ${
                       hasStepMotion
-                        ? 'sc-edge-beam stroke-teal-500 dark:stroke-teal-400 pointer-events-none'
-                        : 'stroke-teal-600 dark:stroke-teal-400 pointer-events-none'
+                        ? animDirection === 'backward'
+                          ? 'sc-edge-beam-backward'
+                          : 'sc-edge-beam-forward'
+                        : ''
+                    } ${
+                      simStatus === 'accepted'
+                        ? 'stroke-emerald-500 dark:stroke-emerald-300'
+                        : 'stroke-teal-500 dark:stroke-teal-300'
+                    }`}
+                    markerEnd={
+                      simStatus === 'accepted'
+                        ? 'url(#arrow-active-accept)'
+                        : 'url(#arrow-active)'
                     }
-                    markerEnd="url(#arrow-active)"
                   />
                 )}
 
@@ -626,15 +695,31 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             const isActive = activeStateIds.has(state.id);
             const isAcceptedFinal = isActive && simStatus === 'accepted';
             const isRejectedFinal = isActive && simStatus === 'rejected';
+            const isDraftTarget = Boolean(edgeDraft && hoveredStateId === state.id);
 
             return (
               <g
                 key={state.id}
+                data-state-id={state.id}
+                data-state-label={state.label}
                 transform={`translate(${state.x}, ${state.y})`}
                 className={readonly ? '' : 'cursor-grab active:cursor-grabbing'}
                 onMouseDown={(e) => handleStateMouseDown(e, state)}
                 onMouseUp={(e) => handleStateMouseUp(e, state)}
+                onMouseEnter={() => setHoveredStateId(state.id)}
+                onMouseLeave={() => setHoveredStateId((curr) => (curr === state.id ? null : curr))}
               >
+                {/* Edge draft snap highlight */}
+                {isDraftTarget && (
+                  <circle
+                    r={STATE_RADIUS + 9}
+                    fill="none"
+                    stroke="#14B8A6"
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    className="pointer-events-none opacity-85"
+                  />
+                )}
                 {/* Incoming start arrow */}
                 {state.isInitial && (
                   <line
@@ -669,7 +754,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                   />
                 )}
 
-                {/* Expanding arrival ripple rings synchronized with token landing */}
+                {/* Expanding arrival flash + luminous ripple rings synchronized with comet landing */}
                 {isActive && hasStepMotion && (
                   <g
                     key={`ripple-wrap-${state.id}-${stepAnimKey}`}
@@ -677,23 +762,38 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                     className="pointer-events-none"
                   >
                     <circle
+                      r={STATE_RADIUS + 4}
+                      filter="url(#sc-edge-glow)"
+                      className={`sc-state-arrive-flash ${
+                        isAcceptedFinal
+                          ? 'fill-emerald-400/45'
+                          : isRejectedFinal
+                          ? 'fill-rose-400/45'
+                          : 'fill-teal-400/40'
+                      }`}
+                    />
+                    <circle
                       r={STATE_RADIUS}
                       fill="none"
                       className={`sc-state-ripple ${
                         isAcceptedFinal
-                          ? 'stroke-emerald-500'
+                          ? 'stroke-emerald-400'
                           : isRejectedFinal
                           ? 'stroke-rose-500'
-                          : 'stroke-teal-500'
+                          : 'stroke-teal-400'
                       }`}
                     />
-                    {isAcceptedFinal && (
-                      <circle
-                        r={STATE_RADIUS}
-                        fill="none"
-                        className="sc-state-ripple-second stroke-emerald-400"
-                      />
-                    )}
+                    <circle
+                      r={STATE_RADIUS}
+                      fill="none"
+                      className={`sc-state-ripple-second ${
+                        isAcceptedFinal
+                          ? 'stroke-emerald-300'
+                          : isRejectedFinal
+                          ? 'stroke-rose-400'
+                          : 'stroke-teal-300/80'
+                      }`}
+                    />
                   </g>
                 )}
 
@@ -771,46 +871,95 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             );
           })}
 
-          {/* Traveling Symbol Token Orbs gliding smoothly along fired transition curves */}
-          {activeAnimatedEdges.map((edge) => (
-            <g
-              key={`token-${edge.id}-${stepAnimKey}`}
-              className="pointer-events-none"
-              filter="url(#sc-token-glow)"
-            >
-              <animateMotion
-                dur={`${animDurationMs}ms`}
-                keyPoints={animDirection === 'backward' ? '1;0' : '0;1'}
-                keyTimes="0;1"
-                calcMode="spline"
-                keySplines="0.22 1 0.36 1"
-                fill="freeze"
-                path={edge.path}
-              />
-              <animate
-                attributeName="opacity"
-                values="0;1;1;0.92;0"
-                keyTimes="0;0.08;0.76;0.92;1"
-                dur={`${animDurationMs + 150}ms`}
-                fill="freeze"
-              />
-              <circle r={13} fill="#14B8A6" opacity={0.28} />
-              <circle
-                r={8.5}
-                fill={simStatus === 'accepted' ? '#059669' : '#0D9488'}
-                stroke="#FFFFFF"
-                strokeWidth={1.8}
-              />
-              <text
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                className="font-mono text-[9.5px] font-bold"
-              >
-                {consumedTokenLabel}
-              </text>
-            </g>
-          ))}
+          {/* Layer 3: Multi-layered Luminous Comet Token Orbs with Trailing Sparks along exact SVG edge paths */}
+          {activeAnimatedEdges.map((edge) => {
+            const kp = animDirection === 'backward' ? '1;0' : '0;1';
+            const glowColor = simStatus === 'accepted' ? '#10B981' : '#14B8A6';
+            const sparkColor = simStatus === 'accepted' ? '#6EE7B7' : '#5EEAD4';
+            const orbFill =
+              simStatus === 'accepted' ? 'url(#sc-orb-grad-accept)' : 'url(#sc-orb-grad-teal)';
+
+            return (
+              <g key={`token-${edge.id}-${stepAnimKey}`} className="pointer-events-none">
+                {/* Trailing spark echo 2 (tail end) */}
+                <g filter="url(#sc-edge-glow)">
+                  <animateMotion
+                    begin="78ms"
+                    dur={`${animDurationMs}ms`}
+                    keyPoints={kp}
+                    keyTimes="0;1"
+                    calcMode="spline"
+                    keySplines="0.22 1 0.36 1"
+                    fill="freeze"
+                    path={edge.path}
+                  />
+                  <animate
+                    begin="78ms"
+                    attributeName="opacity"
+                    values="0;0.55;0.42;0"
+                    keyTimes="0;0.14;0.75;1"
+                    dur={`${animDurationMs + 90}ms`}
+                    fill="freeze"
+                  />
+                  <circle r={5.5} fill={sparkColor} />
+                </g>
+
+                {/* Trailing spark echo 1 (mid tail) */}
+                <g filter="url(#sc-edge-glow)">
+                  <animateMotion
+                    begin="38ms"
+                    dur={`${animDurationMs}ms`}
+                    keyPoints={kp}
+                    keyTimes="0;1"
+                    calcMode="spline"
+                    keySplines="0.22 1 0.36 1"
+                    fill="freeze"
+                    path={edge.path}
+                  />
+                  <animate
+                    begin="38ms"
+                    attributeName="opacity"
+                    values="0;0.75;0.6;0"
+                    keyTimes="0;0.12;0.78;1"
+                    dur={`${animDurationMs + 110}ms`}
+                    fill="freeze"
+                  />
+                  <circle r={7.5} fill={glowColor} />
+                </g>
+
+                {/* Main luminous comet head + symbol badge */}
+                <g filter="url(#sc-token-glow)">
+                  <animateMotion
+                    dur={`${animDurationMs}ms`}
+                    keyPoints={kp}
+                    keyTimes="0;1"
+                    calcMode="spline"
+                    keySplines="0.22 1 0.36 1"
+                    fill="freeze"
+                    path={edge.path}
+                  />
+                  <animate
+                    attributeName="opacity"
+                    values="0;1;1;0.95;0"
+                    keyTimes="0;0.08;0.76;0.92;1"
+                    dur={`${animDurationMs + 160}ms`}
+                    fill="freeze"
+                  />
+                  <circle r={17} fill={glowColor} opacity={0.34} />
+                  <circle r={11.5} fill={sparkColor} opacity={0.42} />
+                  <circle r={9.5} fill={orbFill} stroke="#FFFFFF" strokeWidth={2} />
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill="#FFFFFF"
+                    className="font-mono text-[10px] font-bold"
+                  >
+                    {consumedTokenLabel}
+                  </text>
+                </g>
+              </g>
+            );
+          })}
         </g>
       </svg>
 

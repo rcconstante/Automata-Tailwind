@@ -1,6 +1,6 @@
 # Treatment — Statecraft Promotional Film
 
-44 s, 16:9, 1920×1080, 30 fps, English narration (Kokoro `af_heart`), original 120 BPM score, event-locked procedural foley, mastered to −14 LUFS.
+60 s, 16:9, 1920×1080, 30 fps, English narration (Kokoro `af_heart`, speed `0.96`), original 30-bar 120 BPM score, 53 event-locked procedural foley cues, mastered to −14.0 LUFS.
 
 ## Brief
 
@@ -20,7 +20,7 @@
 
 One visual workbench that takes formal automata from regular expression to animated proof.
 
-**Hook (0–6 s)** → **Main Screen & Launch (6–12 s)** → **Regex Compiler (12–20 s)** → **Animated Trace (20–28 s)** → **Dark Studio PDA & Tests (28–34 s)** → **Convert & Share (34–38 s)** → **End Card (38–44 s)**.
+**Hook (0–8 s)** → **Main Screen & Launch (8–16 s)** → **Regex Compiler (16–26 s)** → **Live Glowing Trace (26–38 s)** → **Dark Studio PDA & Tests (38–46 s)** → **Convert, Export & Share (46–52 s)** → **End Card (52–60 s)**.
 
 ## Benchmark
 
@@ -29,23 +29,23 @@ One visual workbench that takes formal automata from regular expression to anima
 
 ## Native Move
 
-Three 3D state nodes (`q0`, `q1`, and the concentric teal accept state `q2`) connected by curved glowing Bezier arrows lift off the architectural blueprint grid and snap directly into the **Statecraft 3D emblem**, introducing the main landing screen below.
+Four sculpted ceramic-and-slate 3D state pucks (`q0`, `q1`, `q2`, and double-ring teal accept `q3`) rise out of a live Studio graph blueprint island with curved glowing transition arcs, conical arrowheads, and monospace symbol pills (`a`, `b`, `a`), then lift and dissolve cleanly into a luminous teal flash revealing the **Statecraft 3D emblem**.
 
 ## Shot List
 
 | # | Scene | Duration | Framing & Camera Move | Purpose |
 |---|---|---|---|---|
-| 1 | `hook` | 6 s | Wide crane push over 3D blueprint plane with glowing state spheres & traveling token | Establish formal automata in motion in the first 3 seconds |
-| 2 | `landing` | 6 s | Tilt down from 3D emblem onto persistent browser showing real Statecraft main screen; push toward `Open Studio` | Native move (nodes → logo) + cursor clicks `Open Studio` |
-| 3 | `regex` | 8 s | Stage push into upper-left Regex Builder, then pull back wide as 25-state minimized DFA blooms; quick NFA / ε-NFA switch | Prove regex engine speed and DFA / NFA / ε-NFA choice |
-| 4 | `animate` | 8 s | Focus push on centered TapeBar & live graph as cursor plays, pauses, rewinds, and lands on Accepted | Showcase smooth token-motion transitions and full transport controls |
-| 5 | `pda` | 6 s | Ambient room shifts dark; smooth orbit push into Dark-Mode PDA (`aⁿbⁿ`) stack panel & Batch Test runner | Dramatic visual contrast + context-free stack verification |
-| 6 | `toolkit` | 4 s | Daylight return; medium push onto bottom dock as cursor triggers Convert & compact Share link | Close the workflow loop: convert, export, share |
-| 7 | `cta` | 6 s | Clean centered settle on 3D Statecraft logo, promise, web CTA pill, and App Store / Google Play line | Memorable brand sign-off |
+| 1 | `hook` | 8 s | Wide crane push over real Studio graph island with 4 sculpted `q0`–`q3` pucks, symbol pills & glowing comet | Establish bespoke formal automata craft in the first 3 seconds |
+| 2 | `landing` | 8 s | Clean flash reveal on 3D emblem, then tilt down onto persistent browser showing real Statecraft main screen; push toward `Open Studio` | Native move (nodes → logo) + cursor clicks `Open Studio` |
+| 3 | `regex` | 10 s | Stage push into upper-left Regex Builder, then pull back wide as 25-state minimized DFA blooms; unhurried NFA / ε-NFA switch | Prove regex engine speed and DFA / NFA / ε-NFA choice |
+| 4 | `animate` | 12 s | Pixel-locked glowing comet & sweeping energy ribbon riding directly along live SVG curves (`q0→q1→q2`, rewind, forward, emerald accept `q3`) | Showcase matched glowing transitions and full transport controls |
+| 5 | `pda` | 8 s | Ambient room shifts dark; smooth orbit push into Dark-Mode PDA (`aⁿbⁿ`) stack panel & Batch Test runner | Dramatic visual contrast + context-free stack verification |
+| 6 | `toolkit` | 6 s | Daylight return; medium push onto bottom dock as cursor opens Convert, Export (PNG/SVG/LaTeX/DOT), & compact Share link | Close the workflow loop: convert, export, share |
+| 7 | `cta` | 8 s | Clean centered settle on 3D Statecraft logo, promise, web CTA pill, and App Store / Google Play line | Memorable brand sign-off |
 
 ## Sync Map & Sound Design
 
-120 BPM (2.0 s per bar, 22 bars = 44.0 s). Every scene boundary lands on a downbeat.
+120 BPM (2.0 s per bar, 30 bars = 60.0 s). Every scene boundary lands on a downbeat.
 
 | Scene | Bars | Music State | Main Foley |
 |---|---|---|---|

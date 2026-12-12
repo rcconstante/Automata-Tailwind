@@ -186,10 +186,10 @@ MOTIF = [(0, 69, 1), (1, 74, .5), (1.5, 76, .5), (2, 78, 1.5), (3.5, 76, .5)]
 def motif(t, g=1.0, oct_=0, n=5):
     for (bt, m, _) in MOTIF[:n]: put(lead, bell(m + oct_, 2.3), t + bt * BEAT, .54 * g, .15)
 
-motif(EVT.get('hook.title2', 2.1), .55, 0, 4)
-motif(EVT.get('landing.logo', START['landing'] + .85), .88, 12)
-motif(EVT.get('animate.accept', START['animate'] + 6.45), .78, 12, 4)
-res = EVT.get('cta.logo', START['cta'] + .35)
+motif(EVT.get('hook.title2', 2.4), .55, 0, 4)
+motif(EVT.get('landing.logo', START['landing'] + .95), .88, 12)
+motif(EVT.get('animate.accept', START['animate'] + 9.7), .78, 12, 4)
+res = EVT.get('cta.logo', START['cta'] + .45)
 for i, m in enumerate((62, 66, 69, 74, 78)):
     put(lead, bell(m, 5.5), res + i * .06, .52, -.3 + .15 * i)
 

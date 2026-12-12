@@ -6,14 +6,14 @@
     {
       "id": "hook",
       "name": "Automata",
-      "duration": 6,
+      "duration": 8,
       "events": [
-        { "id": "grid", "at": 0.0, "note": "blueprint grid reveals" },
-        { "id": "nodes", "at": 0.45, "note": "3D state spheres pop in" },
-        { "id": "title", "at": 0.9, "note": "Build automata." },
-        { "id": "title2", "at": 2.1, "note": "Watch them run." },
-        { "id": "token", "at": 2.9, "note": "glowing symbol orb traverses 3D edges" },
-        { "id": "titleOut", "at": 5.0, "note": "title exits before nodes gather" }
+        { "id": "grid", "at": 0.0, "note": "architectural studio island reveals" },
+        { "id": "nodes", "at": 0.55, "note": "sculpted 3D state pucks q0..q3 rise" },
+        { "id": "title", "at": 1.0, "note": "Build automata." },
+        { "id": "title2", "at": 2.4, "note": "Watch them run." },
+        { "id": "token", "at": 3.4, "note": "glowing comet token traces q0->q1->q2->q3" },
+        { "id": "titleOut", "at": 6.8, "note": "title clears before states lift" }
       ],
       "text": {
         "headline": "Build automata.",
@@ -25,14 +25,14 @@
       "id": "landing",
       "name": "Main Screen",
       "chapter": "01",
-      "duration": 6,
+      "duration": 8,
       "events": [
-        { "id": "logo", "at": 0.85, "note": "3D emblem snaps together" },
-        { "id": "stage", "at": 1.65, "note": "browser window rises with real landing page" },
-        { "id": "title", "at": 1.8, "note": "Meet Statecraft" },
-        { "id": "cursorIn", "at": 2.7, "note": "cursor glides toward Open Studio" },
-        { "id": "click", "at": 4.2, "note": "cursor clicks Open Studio" },
-        { "id": "titleOut", "at": 5.1, "note": "title clears into studio" }
+        { "id": "logo", "at": 0.95, "note": "3D Statecraft emblem snaps in with luminous flash" },
+        { "id": "stage", "at": 2.35, "note": "browser rises with real landing page" },
+        { "id": "title", "at": 2.55, "note": "Meet Statecraft." },
+        { "id": "cursorIn", "at": 3.8, "note": "cursor glides toward Open Studio" },
+        { "id": "click", "at": 5.55, "note": "cursor clicks Open Studio" },
+        { "id": "titleOut", "at": 6.85, "note": "title clears into studio" }
       ],
       "text": {
         "eyebrow": "Statecraft Studio",
@@ -45,15 +45,15 @@
       "id": "regex",
       "name": "Regex Engine",
       "chapter": "02",
-      "duration": 8,
+      "duration": 10,
       "events": [
-        { "id": "title", "at": 0.35, "note": "Compile any regex." },
-        { "id": "type", "at": 1.35, "note": "cursor clicks input and types regex" },
-        { "id": "build", "at": 2.75, "note": "cursor clicks Build -> 25-state DFA renders" },
-        { "id": "titleOut", "at": 4.1, "note": "title clears for full-graph push" },
-        { "id": "nfa", "at": 4.9, "note": "cursor switches to NFA" },
-        { "id": "enfa", "at": 6.1, "note": "cursor switches to e-NFA then back to minimized DFA" },
-        { "id": "dfaBack", "at": 7.1, "note": "returns to organic 25-state DFA" }
+        { "id": "title", "at": 0.4, "note": "Compile any regex." },
+        { "id": "type", "at": 1.6, "note": "cursor clicks regex input and types" },
+        { "id": "build", "at": 3.25, "note": "cursor clicks Build -> 25-state DFA renders" },
+        { "id": "titleOut", "at": 5.2, "note": "title clears for full-graph appreciation" },
+        { "id": "nfa", "at": 6.0, "note": "cursor switches cleanly to NFA" },
+        { "id": "enfa", "at": 7.65, "note": "cursor switches cleanly to ε-NFA" },
+        { "id": "dfaBack", "at": 9.1, "note": "returns to minimized DFA" }
       ],
       "text": {
         "eyebrow": "Regex Engine",
@@ -66,71 +66,71 @@
       "id": "animate",
       "name": "Live Trace",
       "chapter": "03",
-      "duration": 8,
+      "duration": 12,
       "events": [
-        { "id": "title", "at": 0.35, "note": "Trace every transition." },
-        { "id": "play", "at": 1.45, "note": "cursor clicks Play on centered TapeBar" },
-        { "id": "step1", "at": 2.1, "note": "token glides step 1" },
-        { "id": "step2", "at": 3.0, "note": "token glides step 2" },
-        { "id": "step3", "at": 3.9, "note": "token glides step 3" },
-        { "id": "titleOut", "at": 4.2, "note": "title clears for tape close-up" },
-        { "id": "rewind", "at": 4.8, "note": "cursor clicks Step Back" },
-        { "id": "forward", "at": 5.65, "note": "cursor clicks Step Forward" },
-        { "id": "accept", "at": 6.45, "note": "Accepted state glows emerald with chime" }
+        { "id": "title", "at": 0.4, "note": "Trace every transition." },
+        { "id": "play", "at": 1.85, "note": "cursor clicks Play on centered TapeBar" },
+        { "id": "step1", "at": 2.35, "note": "glowing comet glides q0 -> q1 on 'a'" },
+        { "id": "step2", "at": 3.85, "note": "glowing comet glides q1 -> q2 on 'b'" },
+        { "id": "titleOut", "at": 5.5, "note": "title clears for tape close-up" },
+        { "id": "rewind", "at": 6.45, "note": "cursor clicks Step Back -> comet reverses q2 -> q1" },
+        { "id": "forward", "at": 8.1, "note": "cursor clicks Step Forward -> comet glides q1 -> q2" },
+        { "id": "accept", "at": 9.7, "note": "cursor clicks Step Forward -> emerald Accepted on q3" }
       ],
       "text": {
         "eyebrow": "Live Simulation",
         "headline": "Trace every transition.",
         "accent": "transition",
-        "chips": ["Animated Token Path", "Back · Pause · Speed · SFX"]
+        "chips": ["Matched Glowing Comet", "Back · Pause · Speed · SFX"]
       }
     },
     {
       "id": "pda",
       "name": "PDA & Tests",
       "chapter": "04",
-      "duration": 6,
+      "duration": 8,
       "events": [
         { "id": "drop", "at": 0.0, "note": "studio shifts into dark canvas mode" },
-        { "id": "title", "at": 0.5, "note": "Stacks & batch proofs." },
-        { "id": "stack", "at": 1.8, "note": "PDA stack pushes and pops live" },
-        { "id": "tests", "at": 3.55, "note": "cursor clicks Tests to open Batch Runner" },
-        { "id": "titleOut", "at": 5.2, "note": "title clears out of dark room" }
+        { "id": "title", "at": 0.55, "note": "Stacks & batch proofs." },
+        { "id": "stack", "at": 2.3, "note": "PDA stack pushes and pops live" },
+        { "id": "tests", "at": 4.65, "note": "cursor clicks Tests to open Batch Runner" },
+        { "id": "titleOut", "at": 6.9, "note": "title clears out of dark room" }
       ],
       "text": {
         "eyebrow": "Dark Studio · PDA",
         "headline": "Stacks & batch proofs.",
         "accent": "batch proofs",
-        "chips": ["Live Pushdown Stack", "Instant Test Suites"]
+        "chips": ["Live Pushdown Stack", "Automated Test Suites"]
       }
     },
     {
       "id": "toolkit",
-      "name": "Convert & Share",
+      "name": "Convert & Export",
       "chapter": "05",
-      "duration": 4,
+      "duration": 6,
       "events": [
-        { "id": "title", "at": 0.25, "note": "Convert, export, share." },
-        { "id": "convert", "at": 1.2, "note": "cursor clicks Convert menu" },
-        { "id": "share", "at": 2.45, "note": "cursor clicks Share -> short lz-string link" },
-        { "id": "titleOut", "at": 3.4, "note": "clears into end card" }
+        { "id": "title", "at": 0.35, "note": "Convert, export, share." },
+        { "id": "convert", "at": 1.35, "note": "cursor clicks Convert menu" },
+        { "id": "exportMenu", "at": 2.9, "note": "cursor clicks Export (PNG, SVG, LaTeX/TikZ)" },
+        { "id": "share", "at": 4.35, "note": "cursor clicks Share -> compact link copied" },
+        { "id": "titleOut", "at": 5.3, "note": "clears into end card" }
       ],
       "text": {
         "eyebrow": "Formal Toolkit",
         "headline": "Convert, export, share.",
         "accent": "share",
-        "chips": ["NFA → DFA · Minimize", "2× PNG · SVG", "73-char Share URL"]
+        "chips": ["NFA → DFA · Minimize", "2× PNG · SVG · LaTeX", "Compact Share URL"]
       }
     },
     {
       "id": "cta",
       "name": "Statecraft",
-      "duration": 6,
+      "duration": 8,
       "events": [
-        { "id": "logo", "at": 0.35, "note": "3D Statecraft emblem lands" },
-        { "id": "tagline", "at": 1.35, "note": "tagline reveals" },
-        { "id": "pill", "at": 2.2, "note": "Open Studio Free CTA pill" },
-        { "id": "fade", "at": 5.1, "note": "clean end fade" }
+        { "id": "logo", "at": 0.45, "note": "3D Statecraft emblem lands" },
+        { "id": "tagline", "at": 1.65, "note": "tagline reveals" },
+        { "id": "pill", "at": 2.75, "note": "Open Studio Free CTA pill" },
+        { "id": "fade", "at": 6.95, "note": "clean end fade" }
       ],
       "text": {
         "headline": "Statecraft",

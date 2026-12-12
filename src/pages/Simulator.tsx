@@ -10,20 +10,23 @@ import {
   CheckListIcon,
   CodeIcon,
   CommandIcon,
+  Copy01Icon,
   Delete02Icon,
   Download04Icon,
   FloppyDiskIcon,
   FlowConnectionIcon,
   FolderOpenIcon,
+  GridTableIcon,
   HelpCircleIcon,
   ImageDownload02Icon,
   Layers01Icon,
-  Loading03Icon,
   Maximize02Icon,
   Moon02Icon,
+  Redo02Icon,
   Share08Icon,
   SparklesIcon,
   Sun03Icon,
+  Undo02Icon,
   VolumeHighIcon,
   VolumeOffIcon,
   ZoomInAreaIcon,
@@ -32,7 +35,9 @@ import {
 import { AppIcon } from '../components/AppIcon';
 import { BrandLogo } from '../components/BrandLogo';
 import { StoreBadges } from '../components/StoreBadges';
+import { Loader } from '../components/ui/loader';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
+import { TransitionTableDrawer } from '../components/studio/TransitionTableDrawer';
 import { PlaybackSpeed, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import {
   BatchTestsModal,
@@ -54,6 +59,7 @@ import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
 import { useTheme } from '../contexts/ThemeContext';
 import { decodeSharedMachine, encodeSharedMachine } from '../lib/shareCodec';
+import { exportMachineToDot, exportMachineToLatexTikz } from '../lib/exporters';
 import {
   loadSfxEnabled,
   playAcceptSfx,
@@ -164,7 +170,12 @@ export default function Simulator() {
   const [regexModalOpen, setRegexModalOpen] = useState(false);
   const [examplesModalOpen, setExamplesModalOpen] = useState(false);
   const [testsModalOpen, setTestsModalOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+
+  // Undo / Redo history per active editing session
+  const [undoStack, setUndoStack] = useState<AutomatonMachine[]>([]);
+  const [redoStack, setRedoStack] = useState<AutomatonMachine[]>([]);
 
   const [editingTitle, setEditingTitle] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -304,6 +315,8 @@ export default function Simulator() {
 
   useEffect(() => {
     fitToView(activeMachine);
+    setUndoStack([]);
+    setRedoStack([]);
     if (activeMachine) {
       if (activeMachine.type === 'DFA' || activeMachine.type === 'NFA' || activeMachine.type === 'eNFA') {
         setInlineRegexTarget(activeMachine.type);
@@ -415,6 +428,38 @@ export default function Simulator() {
     return () => window.clearTimeout(timer);
   }, [isPlaying, playIntervalMs, safeStepIdx, steps.length, triggerStepFeedback]);
 
+  const updateActiveMachine = (updated: AutomatonMachine, recordHistory = true) => {
+    if (recordHistory && activeMachine && activeMachine.id === updated.id) {
+      setUndoStack((prev) => [...prev.slice(-29), cloneMachine(activeMachine, activeMachine.id)]);
+      setRedoStack([]);
+    }
+    setMachines((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+  };
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0 || !activeMachine) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev.slice(-29), cloneMachine(activeMachine, activeMachine.id)]);
+    setMachines((prev) => prev.map((m) => (m.id === previous.id ? previous : m)));
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+    playPopSfx(sfxEnabled);
+  }, [activeMachine, sfxEnabled, undoStack]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0 || !activeMachine) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev.slice(-29), cloneMachine(activeMachine, activeMachine.id)]);
+    setMachines((prev) => prev.map((m) => (m.id === next.id ? next : m)));
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+    playPopSfx(sfxEnabled);
+  }, [activeMachine, redoStack, sfxEnabled]);
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -426,6 +471,21 @@ export default function Simulator() {
 
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
         return;
       }
 
@@ -444,17 +504,13 @@ export default function Simulator() {
         setTool((t) => (t === 'add-state' ? 'select' : 'add-state'));
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey) {
         setTool((t) => (t === 'add-edge' ? 'select' : 'add-edge'));
+      } else if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey) {
+        setTableOpen((o) => !o);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleResetSimulation, handleStepBack, handleStepForward, handleTogglePlay]);
-
-  const updateActiveMachine = (updated: AutomatonMachine) => {
-    setMachines((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-    setCurrentStepIdx(0);
-    setIsPlaying(false);
-  };
+  }, [handleRedo, handleResetSimulation, handleStepBack, handleStepForward, handleTogglePlay, handleUndo]);
 
   const openMachineInNewTab = useCallback((machine: AutomatonMachine, message?: string) => {
     const fresh = cloneMachine(machine);
@@ -675,6 +731,31 @@ export default function Simulator() {
     setOpenExportMenu(false);
   };
 
+  const handleCopyLatex = async () => {
+    setOpenExportMenu(false);
+    try {
+      const tex = exportMachineToLatexTikz(activeMachine);
+      await navigator.clipboard.writeText(tex);
+      playPopSfx(sfxEnabled);
+      showToast('Copied LaTeX / TikZ diagram code to clipboard.');
+    } catch {
+      showToast('Could not copy LaTeX code.');
+    }
+  };
+
+  const handleExportDot = () => {
+    setOpenExportMenu(false);
+    const dot = exportMachineToDot(activeMachine);
+    const blob = new Blob([dot], { type: 'text/vnd.graphviz;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeMachine.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.dot`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Exported Graphviz DOT file.');
+  };
+
   const handleShareLink = async () => {
     try {
       const token = encodeSharedMachine(activeMachine, inputString);
@@ -740,6 +821,9 @@ export default function Simulator() {
       { id: 'regex', group: 'Build', label: 'Compile Regular Expression to Automaton', action: () => setRegexModalOpen(true) },
       { id: 'examples', group: 'Build', label: 'Browse Worked Examples', action: () => setExamplesModalOpen(true) },
       { id: 'tests', group: 'Simulate', label: 'Open Batch Test Suite', action: () => setTestsModalOpen(true) },
+      { id: 'table', group: 'Inspect', label: 'Toggle Formal Definition & δ Table', shortcut: 'T', action: () => setTableOpen((o) => !o) },
+      { id: 'undo', group: 'Edit', label: 'Undo Last Canvas Edit', shortcut: '⌘Z', action: handleUndo },
+      { id: 'redo', group: 'Edit', label: 'Redo Canvas Edit', shortcut: '⇧⌘Z', action: handleRedo },
       { id: 'nfa-dfa', group: 'Convert', label: 'Convert NFA / ε-NFA → DFA (Subset Construction)', action: () => handleConvert('nfa-to-dfa') },
       { id: 'enfa-nfa', group: 'Convert', label: 'Eliminate ε-transitions (ε-NFA → NFA)', action: () => handleConvert('enfa-to-nfa') },
       { id: 'min-dfa', group: 'Convert', label: 'Minimize DFA (Partition Refinement)', action: () => handleConvert('minimize') },
@@ -747,6 +831,8 @@ export default function Simulator() {
       { id: 'fit', group: 'Canvas', label: 'Fit Diagram to Screen', action: () => fitToView() },
       { id: 'export-png', group: 'Export', label: 'Export Diagram as PNG (2x)', action: handleExportPng },
       { id: 'export-svg', group: 'Export', label: 'Export Diagram as SVG', action: handleExportSvg },
+      { id: 'export-latex', group: 'Export', label: 'Copy LaTeX / TikZ Code', action: handleCopyLatex },
+      { id: 'export-dot', group: 'Export', label: 'Export Graphviz DOT', action: handleExportDot },
       { id: 'save-json', group: 'File', label: 'Save Machine as JSON', action: handleSaveJson },
       { id: 'share', group: 'File', label: 'Copy Shareable Link', action: handleShareLink },
       { id: 'new-dfa', group: 'Workspace', label: 'New Blank DFA Tab', action: () => handleCreateBlank('DFA') },
@@ -998,13 +1084,13 @@ export default function Simulator() {
                   <button
                     type="submit"
                     disabled={!inlineRegexValid.valid || isCompiling}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 disabled:opacity-45 text-white text-xs font-semibold transition-colors shrink-0"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 disabled:opacity-45 text-white text-xs font-semibold transition-colors shrink-0"
                   >
-                    <AppIcon
-                      icon={isCompiling ? Loading03Icon : SparklesIcon}
-                      size={13}
-                      className={isCompiling ? 'animate-spin' : ''}
-                    />
+                    {isCompiling ? (
+                      <Loader shape="sphere" variant="plain" width={14} height={14} color="#ffffff" speed={1.5} />
+                    ) : (
+                      <AppIcon icon={SparklesIcon} size={13} />
+                    )}
                     <span>Build</span>
                   </button>
                 </div>
@@ -1082,6 +1168,30 @@ export default function Simulator() {
               )}
             </div>
           )}
+
+          {/* Undo / Redo History Controls */}
+          <div className="hidden md:flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_6px_24px_rgba(15,23,42,0.06)] p-1">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+            >
+              <AppIcon icon={Undo02Icon} size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+              title="Redo (Ctrl+Shift+Z)"
+              aria-label="Redo"
+            >
+              <AppIcon icon={Redo02Icon} size={15} />
+            </button>
+          </div>
 
           {/* Zoom Controls (shown >= xl so centered TapeBar always has full breathing room) */}
           <div className="hidden xl:flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_6px_24px_rgba(15,23,42,0.06)] p-1">
@@ -1184,11 +1294,18 @@ export default function Simulator() {
           </div>
       </div>
 
-      {/* COMPILING / RENDERING LOADING OVERLAY */}
+      {/* COMPILING / RENDERING WEBGL SHADER LOADING OVERLAY */}
       {isCompiling && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/20 dark:bg-slate-950/45 backdrop-blur-[2px]">
-          <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <AppIcon icon={Loading03Icon} size={20} className="text-teal-600 dark:text-teal-400 animate-spin" />
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/20 dark:bg-slate-950/50 backdrop-blur-[2px]">
+          <div className="flex items-center gap-4 px-5 py-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <Loader
+              shape="swirl"
+              variant="dither"
+              size="sm"
+              color={theme === 'dark' ? '#2DD4BF' : '#0F766E'}
+              speed={1.35}
+              className="shrink-0"
+            />
             <div>
               <div className="text-xs font-semibold text-slate-900 dark:text-white">
                 {compilingLabel}
@@ -1220,6 +1337,40 @@ export default function Simulator() {
           svgRef={svgRef}
         />
       </div>
+
+      {/* FORMAL DEFINITION & TRANSITION TABLE DRAWER */}
+      <TransitionTableDrawer
+        open={tableOpen}
+        onClose={() => setTableOpen(false)}
+        machine={activeMachine}
+        activeStep={activeStep}
+      />
+
+      {/* LIVE ACTIVE TRANSITION FORMULA PILL (Bottom-Left) */}
+      {activeStep && safeStepIdx > 0 && (() => {
+        const activeLabels = activeStep.activeStateIds
+          .map((id) => activeMachine.states.find((s) => s.id === id)?.label ?? id)
+          .join(', ');
+        const sym = activeStep.consumedSymbol || 'ε';
+        const formula =
+          activeStep.note?.trim() ||
+          `Read "${sym}" → ${activeLabels ? `{${activeLabels}}` : '∅'}`;
+        return (
+          <div className="hidden lg:flex fixed bottom-4 left-4 z-20 items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_20px_rgba(15,23,42,0.06)] font-mono text-[11px]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                activeStep.status === 'accepted'
+                  ? 'bg-emerald-500'
+                  : activeStep.status === 'rejected'
+                  ? 'bg-rose-500'
+                  : 'bg-teal-500 animate-pulse'
+              }`}
+            />
+            <span className="text-slate-500 dark:text-slate-400">Step {safeStepIdx}:</span>
+            <span className="font-semibold text-slate-900 dark:text-white">{formula}</span>
+          </div>
+        );
+      })()}
 
       {/* PDA LIVE STACK PANEL */}
       {activeMachine.type === 'PDA' && (
@@ -1272,6 +1423,75 @@ export default function Simulator() {
         className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-1.5rem)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
+        {/* Convert Dropdown (placed outside overflow-x-auto track so it never clips!) */}
+        {openConvertMenu && (
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
+            <button
+              onClick={() => handleConvert('nfa-to-dfa')}
+              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+            >
+              <div className="font-medium">NFA / ε-NFA → DFA</div>
+              <div className="text-[10px] text-slate-400">Subset construction</div>
+            </button>
+            <button
+              onClick={() => handleConvert('enfa-to-nfa')}
+              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+            >
+              <div className="font-medium">ε-NFA → NFA</div>
+              <div className="text-[10px] text-slate-400">Eliminate epsilon transitions</div>
+            </button>
+            <button
+              onClick={() => handleConvert('minimize')}
+              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+            >
+              <div className="font-medium">Minimize DFA</div>
+              <div className="text-[10px] text-slate-400">Merge equivalent states</div>
+            </button>
+            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+            <button
+              onClick={() => handleConvert('layout')}
+              className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-teal-700 dark:text-teal-300 font-medium"
+            >
+              Auto-Layout Diagram
+            </button>
+          </div>
+        )}
+
+        {/* Export Dropdown (placed outside overflow-x-auto track so it never clips!) */}
+        {openExportMenu && (
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
+            <button
+              onClick={handleExportPng}
+              className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
+            >
+              <AppIcon icon={Download04Icon} size={14} />
+              Export PNG (2×)
+            </button>
+            <button
+              onClick={handleExportSvg}
+              className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
+            >
+              <AppIcon icon={CodeIcon} size={14} />
+              Export SVG
+            </button>
+            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+            <button
+              onClick={handleCopyLatex}
+              className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-teal-700 dark:text-teal-300 font-medium"
+            >
+              <AppIcon icon={Copy01Icon} size={14} />
+              Copy LaTeX / TikZ
+            </button>
+            <button
+              onClick={handleExportDot}
+              className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
+            >
+              <AppIcon icon={CodeIcon} size={14} />
+              Export Graphviz DOT
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_12px_36px_rgba(15,23,42,0.10)] overflow-x-auto [scrollbar-width:none]">
           <DockButton
             icon={Add01Icon}
@@ -1300,52 +1520,21 @@ export default function Simulator() {
             label="Tests"
             onClick={() => setTestsModalOpen(true)}
           />
-
-          {/* Convert Dropdown */}
-          <div className="relative">
-            <DockButton
-              icon={ArrowDataTransferHorizontalIcon}
-              label="Convert"
-              active={openConvertMenu}
-              onClick={() => {
-                setOpenConvertMenu((o) => !o);
-                setOpenExportMenu(false);
-              }}
-            />
-            {openConvertMenu && (
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
-                <button
-                  onClick={() => handleConvert('nfa-to-dfa')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="font-medium">NFA / ε-NFA → DFA</div>
-                  <div className="text-[10px] text-slate-400">Subset construction</div>
-                </button>
-                <button
-                  onClick={() => handleConvert('enfa-to-nfa')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="font-medium">ε-NFA → NFA</div>
-                  <div className="text-[10px] text-slate-400">Eliminate epsilon transitions</div>
-                </button>
-                <button
-                  onClick={() => handleConvert('minimize')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="font-medium">Minimize DFA</div>
-                  <div className="text-[10px] text-slate-400">Merge equivalent states</div>
-                </button>
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                <button
-                  onClick={() => handleConvert('layout')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-teal-700 dark:text-teal-300 font-medium"
-                >
-                  Auto-Layout Diagram
-                </button>
-              </div>
-            )}
-          </div>
-
+          <DockButton
+            icon={GridTableIcon}
+            label="Table"
+            active={tableOpen}
+            onClick={() => setTableOpen((o) => !o)}
+          />
+          <DockButton
+            icon={ArrowDataTransferHorizontalIcon}
+            label="Convert"
+            active={openConvertMenu}
+            onClick={() => {
+              setOpenConvertMenu((o) => !o);
+              setOpenExportMenu(false);
+            }}
+          />
           <DockButton
             icon={FolderOpenIcon}
             label="Open"
@@ -1356,37 +1545,15 @@ export default function Simulator() {
             label="Save"
             onClick={handleSaveJson}
           />
-
-          {/* Export Dropdown */}
-          <div className="relative">
-            <DockButton
-              icon={ImageDownload02Icon}
-              label="Export"
-              active={openExportMenu}
-              onClick={() => {
-                setOpenExportMenu((o) => !o);
-                setOpenConvertMenu(false);
-              }}
-            />
-            {openExportMenu && (
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
-                <button
-                  onClick={handleExportPng}
-                  className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
-                >
-                  <AppIcon icon={Download04Icon} size={14} />
-                  Export PNG (2×)
-                </button>
-                <button
-                  onClick={handleExportSvg}
-                  className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
-                >
-                  <AppIcon icon={CodeIcon} size={14} />
-                  Export SVG
-                </button>
-              </div>
-            )}
-          </div>
+          <DockButton
+            icon={ImageDownload02Icon}
+            label="Export"
+            active={openExportMenu}
+            onClick={() => {
+              setOpenExportMenu((o) => !o);
+              setOpenConvertMenu(false);
+            }}
+          />
 
           <DockButton icon={Share08Icon} label="Share" onClick={handleShareLink} />
           <DockButton icon={Delete02Icon} label="Clear" onClick={handleClearCanvas} danger />

@@ -21,8 +21,8 @@
 
 ## Promotional Film & Screenshots
 
-### Official Product Promo (1080p · Kokoro TTS · 120 BPM Score · Foley SFX)
-Code-rendered in `promo/` using the Lemo-Opuscar pipeline (Three.js + DOM kinetic typography + animated cursor choreography + offline Kokoro `af_heart` narration + −14 LUFS loudness mastering) and embedded as a fast-loading autoplaying `<video>` right on the landing page (`public/videos/statecraft-promo.mp4`, 7.98 MB, `+faststart`, WebVTT captions).
+### Official Product Promo (60 s · 1080p · Kokoro TTS · 30-Bar 120 BPM Score · Foley SFX)
+Code-rendered in `promo/` using the Lemo-Opuscar pipeline (Three.js + bespoke 3D state pucks + DOM kinetic typography + pixel-locked animated cursor & glowing comet choreography + offline Kokoro `af_heart` narration + −14.0 LUFS loudness mastering) and embedded as a fast-loading autoplaying `<video>` right on the landing page (`public/videos/statecraft-promo.mp4`, 8.75 MB, `+faststart`, WebVTT captions).
 
 ![Statecraft Promotional Film Poster](public/videos/statecraft-promo-poster.jpg)
 
@@ -68,8 +68,9 @@ Automatic stack frame visualization tracking pushes, pops, and the bottom sentin
   - One-click **ε-NFA → NFA**, **NFA → DFA** (subset construction), **DFA Minimization** (partition refinement), and **Auto-Layout**.
   - Built-in **Batch Test Suite** to evaluate multiple strings simultaneously and one-click trace any test case on the tape.
 - **Local-First Workspace, Exports & Sharing**
-  - Multi-tab workspace persisted automatically in `localStorage`.
-  - Export diagrams as **2× PNG**, **SVG**, or **JSON**, import saved JSON machines, or copy a shareable URL link.
+  - Multi-tab workspace persisted automatically in `localStorage`, with full **Undo / Redo** (`⌘Z` / `⇧⌘Z`) history and a live **Formal Definition & `δ` Transition Table** drawer (`T`).
+  - Export diagrams as **2× PNG**, **SVG**, **LaTeX / TikZ**, **Graphviz DOT**, or **JSON**, import saved JSON machines, or copy a compact `lz-string` share URL.
+  - WebGL shader `<Loader />` strictly inside Studio compilation/conversion states (zero loading spinners on static pages).
   - Command Palette (`⌘K` / `Ctrl+K`) for instant keyboard access to every action.
 - **Study Modules, Articles & Legal Pages**
   - Built-in learning modules (`/learn`), visual field notes (`/articles`), Terms of Service (`/terms`), and Privacy Policy (`/privacy`).
