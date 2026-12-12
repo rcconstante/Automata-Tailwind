@@ -31,6 +31,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '../components/AppIcon';
 import { BrandLogo } from '../components/BrandLogo';
+import { StoreBadges } from '../components/StoreBadges';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
 import { PlaybackSpeed, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import {
@@ -140,7 +141,9 @@ export default function Simulator() {
     () => activeMachine?.regex ?? '(a+b)*aba'
   );
   const [inlineRegexTarget, setInlineRegexTarget] = useState<RegexTargetType>('DFA');
-  const [regexPanelOpen, setRegexPanelOpen] = useState(true);
+  const [regexPanelOpen, setRegexPanelOpen] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
+  );
   const [isCompiling, setIsCompiling] = useState(false);
   const [compilingLabel, setCompilingLabel] = useState('Compiling & rendering automaton…');
 
@@ -765,7 +768,7 @@ export default function Simulator() {
 
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-blueprint-grid flex flex-col"
+      className="relative h-[100dvh] w-full overflow-hidden bg-blueprint-grid flex flex-col"
       onMouseDown={closeAllMenus}
     >
       {/* Hidden JSON file input */}
@@ -777,25 +780,23 @@ export default function Simulator() {
         onChange={handleImportJson}
       />
 
-      {/* TOP FLOATING BAR */}
-      <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
-        {/* Upper-Left Column: Stacked Vertically — Brand Logo Pill → Machine Bar Below (z-30) → Regex Builder Below (z-10) */}
-        <div
-          className="pointer-events-auto flex flex-col items-start gap-2"
-          onMouseDown={(e) => e.stopPropagation()}
+      {/* TOP-LEFT FLOATING STACK: Logo Pill → Machine Bar Below → Regex Builder Below */}
+      <div
+        className="fixed top-3.5 left-3.5 z-30 flex flex-col items-start gap-2"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {/* Row 1: Standalone Brand Logo Pill linking home */}
+        <Link
+          to="/"
+          className="relative z-40 inline-flex items-center px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:opacity-85 transition-opacity"
+          title="Back to Statecraft landing page"
+          aria-label="Statecraft Home"
         >
-          {/* Row 1: Standalone Brand Logo Pill linking home */}
-          <Link
-            to="/"
-            className="relative z-40 inline-flex items-center px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:opacity-85 transition-opacity"
-            title="Back to Statecraft landing page"
-            aria-label="Statecraft Home"
-          >
-            <BrandLogo height={26} />
-          </Link>
+          <BrandLogo height={24} />
+        </Link>
 
-          {/* Row 2: Machine Name, Type & Open Tabs Pill directly below the logo */}
-          <div className="relative z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+        {/* Row 2: Machine Name, Type & Open Tabs Pill directly below the logo */}
+        <div className="relative z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
 
           {/* Editable machine name */}
           {editingTitle ? (
@@ -933,22 +934,22 @@ export default function Simulator() {
           </div>
           </div>
 
-          {/* Row 3: Main Regex Builder Panel directly below upper-left machine pill (z-10 so menus above never clip) */}
-          <div className="relative z-10 w-[310px] sm:w-[348px] rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_28px_rgba(15,23,42,0.07)] overflow-hidden">
-            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800/80">
-              <div className="flex items-center gap-2">
-                <AppIcon icon={CodeIcon} size={14} className="text-teal-700 dark:text-teal-400" />
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Regex Builder
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                {(['DFA', 'NFA', 'eNFA'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setInlineRegexTarget(t)}
-                    className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold transition-colors ${
+        {/* Row 3: Main Regex Builder Panel directly below upper-left machine pill (z-10 so menus above never clip) */}
+        <div className="relative z-10 w-[282px] sm:w-[300px] xl:w-[324px] rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_28px_rgba(15,23,42,0.07)] overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <AppIcon icon={CodeIcon} size={14} className="text-teal-700 dark:text-teal-400 shrink-0" />
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Regex Builder
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {(['DFA', 'NFA', 'eNFA'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setInlineRegexTarget(t)}
+                  className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold whitespace-nowrap transition-colors ${
                       inlineRegexTarget === t
                         ? 'bg-teal-600 text-white'
                         : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1017,42 +1018,42 @@ export default function Simulator() {
           </div>
         </div>
 
-        {/* Top-Center Floating Dark Tape Runner */}
-        <div
-          className="pointer-events-auto hidden md:block"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <TapeBar
-            input={inputString}
-            onInputChange={(val) => {
-              setInputString(val);
-              setCurrentStepIdx(0);
-              setStepAnimKey(0);
-              setIsPlaying(false);
-            }}
-            currentStepIndex={safeStepIdx}
-            totalSteps={steps.length}
-            activeStep={activeStep}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            onCycleSpeed={handleCycleSpeed}
-            onTogglePlay={handleTogglePlay}
-            onStepBack={handleStepBack}
-            onStepForward={handleStepForward}
-            onReset={handleResetSimulation}
-            onQuickCompileRegex={(pat, target) => {
-              setInlineRegex(pat);
-              setInlineRegexTarget(target);
-              handleCompileRegexAsync(pat, target);
-            }}
-          />
-        </div>
+      {/* DEAD-CENTER FLOATING PLAYBACK BAR (Top-Center on Desktop >= 1024px, Bottom-Center above dock on Mobile/Tablet) */}
+      <div
+        className="fixed left-1/2 -translate-x-1/2 bottom-[74px] lg:bottom-auto lg:top-3.5 z-20 w-[calc(100vw-1.5rem)] lg:w-auto flex justify-center"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <TapeBar
+          input={inputString}
+          onInputChange={(val) => {
+            setInputString(val);
+            setCurrentStepIdx(0);
+            setStepAnimKey(0);
+            setIsPlaying(false);
+          }}
+          currentStepIndex={safeStepIdx}
+          totalSteps={steps.length}
+          activeStep={activeStep}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+          onCycleSpeed={handleCycleSpeed}
+          onTogglePlay={handleTogglePlay}
+          onStepBack={handleStepBack}
+          onStepForward={handleStepForward}
+          onReset={handleResetSimulation}
+          onQuickCompileRegex={(pat, target) => {
+            setInlineRegex(pat);
+            setInlineRegexTarget(target);
+            handleCompileRegexAsync(pat, target);
+          }}
+        />
+      </div>
 
-        {/* Top-Right Utility Controls */}
-        <div
-          className="pointer-events-auto flex items-center gap-1.5"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
+      {/* TOP-RIGHT UTILITY CONTROLS */}
+      <div
+        className="fixed top-3.5 right-3.5 z-30 flex items-center gap-1.5"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
           {warnings.length > 0 && (
             <div className="relative">
               <button
@@ -1082,8 +1083,8 @@ export default function Simulator() {
             </div>
           )}
 
-          {/* Zoom Controls */}
-          <div className="hidden sm:flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_6px_24px_rgba(15,23,42,0.06)] p-1">
+          {/* Zoom Controls (shown >= xl so centered TapeBar always has full breathing room) */}
+          <div className="hidden xl:flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_6px_24px_rgba(15,23,42,0.06)] p-1">
             <button
               onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.12).toFixed(2))))}
               className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -1181,38 +1182,6 @@ export default function Simulator() {
               </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Mobile TapeBar */}
-      <div
-        className="md:hidden fixed top-36 left-3 right-3 z-20 flex justify-center"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <TapeBar
-          input={inputString}
-          onInputChange={(val) => {
-            setInputString(val);
-            setCurrentStepIdx(0);
-            setStepAnimKey(0);
-            setIsPlaying(false);
-          }}
-          currentStepIndex={safeStepIdx}
-          totalSteps={steps.length}
-          activeStep={activeStep}
-          isPlaying={isPlaying}
-          playbackSpeed={playbackSpeed}
-          onCycleSpeed={handleCycleSpeed}
-          onTogglePlay={handleTogglePlay}
-          onStepBack={handleStepBack}
-          onStepForward={handleStepForward}
-          onReset={handleResetSimulation}
-          onQuickCompileRegex={(pat, target) => {
-            setInlineRegex(pat);
-            setInlineRegexTarget(target);
-            handleCompileRegexAsync(pat, target);
-          }}
-        />
       </div>
 
       {/* COMPILING / RENDERING LOADING OVERLAY */}
@@ -1300,10 +1269,10 @@ export default function Simulator() {
 
       {/* FLOATING BOTTOM DOCK */}
       <div
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[96vw]"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-1.5rem)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_12px_36px_rgba(15,23,42,0.10)] overflow-x-auto">
+        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_12px_36px_rgba(15,23,42,0.10)] overflow-x-auto [scrollbar-width:none]">
           <DockButton
             icon={Add01Icon}
             label="State"
@@ -1442,6 +1411,14 @@ export default function Simulator() {
           {toast}
         </div>
       )}
+
+      {/* BOTTOM-RIGHT APP STORE & GOOGLE PLAY LINKS */}
+      <div
+        className="hidden xl:flex fixed bottom-4 right-4 z-20"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <StoreBadges variant="floating" />
+      </div>
 
       {/* MODALS */}
       <RegexCompilerModal

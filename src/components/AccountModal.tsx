@@ -7,6 +7,7 @@ import {
   SmartPhone01Icon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from './AppIcon';
+import { StoreBadges } from './StoreBadges';
 import { LightLogin } from './ui/sign-in';
 import { useAccount } from '../contexts/AccountContext';
 
@@ -107,9 +108,9 @@ export default function AccountModal() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Download <strong>Statecraft</strong> on the Apple App Store, sign in with{' '}
+                  Download <strong>Statecraft</strong> on the App Store or Google Play, sign in with{' '}
                   <span className="font-mono text-slate-800">{account.email}</span>, and complete
-                  the one-time $10 In-App Purchase to unlock Pro across web and Apple devices.
+                  the one-time $10 In-App Purchase to unlock Pro across web and mobile devices.
                 </p>
                 <ol className="space-y-1.5 text-xs text-slate-700">
                   <li className="flex items-center gap-2">
@@ -118,22 +119,14 @@ export default function AccountModal() {
                   </li>
                   <li className="flex items-center gap-2">
                     <AppIcon icon={SmartPhone01Icon} size={14} className="text-slate-400" />
-                    <span>2. Download Statecraft from the Apple App Store</span>
+                    <span>2. Download Statecraft on App Store or Google Play</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <AppIcon icon={AppleIcon} size={14} className="text-slate-400" />
                     <span>3. Sign in &amp; complete the $10 In-App Purchase</span>
                   </li>
                 </ol>
-                <a
-                  href="https://apps.apple.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full h-11 inline-flex items-center justify-center gap-2 px-5 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-sm font-semibold transition-colors"
-                >
-                  <AppIcon icon={AppleIcon} size={16} />
-                  <span>Get Statecraft on the App Store</span>
-                </a>
+                <StoreBadges variant="landing" className="pt-1" />
               </div>
             )}
 
@@ -163,19 +156,19 @@ export default function AccountModal() {
                 <h3 className="text-lg font-bold tracking-tight text-slate-950">
                   Upgrade to Statecraft Pro
                 </h3>
-                <p className="text-xs text-slate-500">$10 USD one-time via the Apple App Store</p>
+                <p className="text-xs text-slate-500">$10 USD one-time via App Store or Google Play</p>
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
               <p className="text-xs text-slate-600 leading-relaxed">
                 Create your free web account first. When you&rsquo;re ready to upgrade, download{' '}
-                <strong>Statecraft</strong> on the Apple App Store, sign in with your account, and
-                complete the $10 one-time In-App Purchase.
+                <strong>Statecraft</strong> on the App Store or Google Play, sign in with your
+                account, and complete the $10 one-time In-App Purchase.
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-3">
               <button
                 type="button"
                 onClick={() => setAuthModalTab('signup')}
@@ -183,15 +176,7 @@ export default function AccountModal() {
               >
                 Step 1: Create Free Web Account
               </button>
-              <a
-                href="https://apps.apple.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full h-11 inline-flex items-center justify-center gap-2 px-5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-sm font-semibold transition-colors"
-              >
-                <AppIcon icon={AppleIcon} size={16} />
-                <span>Step 2: Download on the App Store</span>
-              </a>
+              <StoreBadges variant="landing" />
             </div>
           </div>
         )}

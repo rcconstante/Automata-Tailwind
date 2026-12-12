@@ -71,8 +71,8 @@ export const TapeBar: React.FC<TapeBarProps> = ({
 
   return (
     <div className="flex flex-col items-center gap-2 max-w-[94vw]">
-      <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#141722] text-slate-100 shadow-[0_12px_36px_rgba(15,23,42,0.22)] border border-slate-800/90 max-w-full overflow-x-auto [scrollbar-width:none]">
-        <span className="font-mono text-[10px] font-semibold tracking-widest text-slate-400 uppercase select-none shrink-0 pl-0.5">
+      <div className="flex items-center justify-between sm:justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-[#141722] text-slate-100 shadow-[0_12px_36px_rgba(15,23,42,0.22)] border border-slate-800/90 max-w-full overflow-x-auto [scrollbar-width:none]">
+        <span className="hidden sm:inline font-mono text-[10px] font-semibold tracking-widest text-slate-400 uppercase select-none shrink-0 pl-0.5">
           Input
         </span>
 
@@ -103,7 +103,7 @@ export const TapeBar: React.FC<TapeBarProps> = ({
                 ε (empty)
               </span>
             ) : (() => {
-              const WINDOW = 7;
+              const WINDOW = typeof window !== 'undefined' && window.innerWidth < 640 ? 4 : 7;
               const headIdx = Math.max(0, currentStepIndex - 1);
               const start =
                 chars.length <= WINDOW

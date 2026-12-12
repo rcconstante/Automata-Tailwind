@@ -1,10 +1,12 @@
 /* Statecraft Service Worker — Static Asset & Font Caching */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE = `statecraft-static-${CACHE_VERSION}`;
 const FONT_CACHE = `statecraft-fonts-${CACHE_VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/favicon.svg',
+  '/favicon-32x32.png',
+  '/favicon-192x192.png',
   '/brand-logo-light.png',
   '/brand-logo-dark.png',
   '/brand-icon-light.png',

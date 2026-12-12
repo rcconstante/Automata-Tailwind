@@ -8,6 +8,7 @@ import {
   PlayIcon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '@/components/AppIcon';
+import { StoreBadges } from '@/components/StoreBadges';
 import { ProductPacks } from '@/components/ui/product-packs';
 import { useAccount } from '@/contexts/AccountContext';
 
@@ -48,6 +49,8 @@ export default function Home() {
               {account ? 'Your Account' : 'Sign up'}
             </button>
           </div>
+
+          <StoreBadges variant="landing" className="mt-6" />
         </div>
 
         {/* Clean Static Simulator Screenshot Showcase */}

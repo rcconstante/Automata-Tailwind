@@ -18,11 +18,11 @@ const FREE_SPECS = [
 
 const PRO_SPECS = [
   { label: "Everything in Free", val: "Included" },
-  { label: "Cloud Sync", val: "Web + Apple" },
+  { label: "Cloud Sync", val: "Web + Mobile" },
   { label: "Workspaces", val: "Unlimited" },
   { label: "Exports", val: "4× PNG, SVG, LaTeX" },
-  { label: "Offline App", val: "iOS & macOS" },
-  { label: "Upgrade Flow", val: "App Store IAP" },
+  { label: "Offline App", val: "iOS & Android" },
+  { label: "Upgrade Flow", val: "App Store / Play" },
 ];
 
 export const ProductPacks = () => {
@@ -59,7 +59,7 @@ export const ProductPacks = () => {
             as="p"
             className="text-slate-600 text-pretty max-w-lg leading-relaxed mx-auto text-base"
           >
-            Use Statecraft free on the web. Upgrade once for $10 via the Apple App Store.
+            Use Statecraft free on the web. Upgrade once for $10 via the App Store or Google Play.
           </TimelineAnimation>
         </TimelineAnimation>
 
@@ -134,7 +134,7 @@ export const ProductPacks = () => {
                   timelineRef={timelineRef}
                   className="text-slate-400 text-sm leading-relaxed"
                 >
-                  Upgrade your web account via the Apple App Store app.
+                  Upgrade your web account via the App Store or Google Play app.
                 </TimelineAnimation>
               </div>
               <div className="flex flex-col gap-1">
@@ -144,7 +144,7 @@ export const ProductPacks = () => {
                   timelineRef={timelineRef}
                   className="text-sm font-medium text-teal-400"
                 >
-                  One-time App Store In-App Purchase.
+                  One-time In-App Purchase.
                 </TimelineAnimation>
               </div>
 
