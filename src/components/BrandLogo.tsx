@@ -86,7 +86,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         fontSize="24"
         letterSpacing="-0.045em"
       >
-        State<tspan fill={accentRing}>craft</tspan>
+        State<tspan className={inverted ? '' : 'fill-teal-700 dark:fill-teal-400'} fill={inverted ? accentRing : undefined}>craft</tspan>
       </text>
     </svg>
   );

@@ -7,6 +7,7 @@ import {
   PauseIcon,
   PencilEdit01Icon,
   PlayIcon,
+  PreviousIcon,
   RefreshIcon,
   SparklesIcon,
 } from '@hugeicons/core-free-icons';
@@ -15,6 +16,7 @@ import { SimulationStep } from '../../engine/types';
 import { validateRegexSyntax } from '../../engine/regexEngine';
 
 export type RegexTargetType = 'DFA' | 'NFA' | 'eNFA';
+export type PlaybackSpeed = 0.5 | 1 | 2;
 
 interface TapeBarProps {
   input: string;
@@ -23,7 +25,10 @@ interface TapeBarProps {
   totalSteps: number;
   activeStep: SimulationStep | null;
   isPlaying: boolean;
+  playbackSpeed: PlaybackSpeed;
+  onCycleSpeed: () => void;
   onTogglePlay: () => void;
+  onStepBack: () => void;
   onStepForward: () => void;
   onReset: () => void;
   onQuickCompileRegex?: (pattern: string, target: RegexTargetType) => void;
@@ -40,7 +45,10 @@ export const TapeBar: React.FC<TapeBarProps> = ({
   totalSteps,
   activeStep,
   isPlaying,
+  playbackSpeed,
+  onCycleSpeed,
   onTogglePlay,
+  onStepBack,
   onStepForward,
   onReset,
   onQuickCompileRegex,
@@ -63,7 +71,7 @@ export const TapeBar: React.FC<TapeBarProps> = ({
 
   return (
     <div className="flex flex-col items-center gap-2 max-w-[94vw]">
-      <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#141722] text-slate-100 shadow-[0_12px_36px_rgba(15,23,42,0.22)] border border-slate-800/90 max-w-full overflow-x-auto [scrollbar-width:none]">
+      <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#141722] text-slate-100 shadow-[0_12px_36px_rgba(15,23,42,0.22)] border border-slate-800/90 max-w-full overflow-x-auto [scrollbar-width:none]">
         <span className="font-mono text-[10px] font-semibold tracking-widest text-slate-400 uppercase select-none shrink-0 pl-0.5">
           Input
         </span>
@@ -118,7 +126,7 @@ export const TapeBar: React.FC<TapeBarProps> = ({
                     return (
                       <span
                         key={`${idx}-${ch}`}
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-mono text-xs font-medium border transition-all ${
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-mono text-xs font-medium border transition-all duration-200 ${
                           isRejectedHead
                             ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.5)] scale-105'
                             : isAcceptedHead
@@ -152,12 +160,25 @@ export const TapeBar: React.FC<TapeBarProps> = ({
 
         <div className="h-5 w-px bg-slate-800 shrink-0" />
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Transport Controls: Step Back · Play/Pause · Step Forward · Reset · Speed */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={onStepBack}
+            disabled={currentStepIndex <= 0}
+            className="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
+            title="Step backward (←)"
+            aria-label="Step backward"
+          >
+            <AppIcon icon={PreviousIcon} size={14} />
+          </button>
+
           <button
             type="button"
             onClick={onTogglePlay}
             className="flex items-center justify-center w-8 h-8 rounded-lg bg-teal-600 hover:bg-teal-500 text-white transition-colors shadow-sm"
-            title={isPlaying ? 'Pause (Space)' : 'Play simulation (Space)'}
+            title={isPlaying ? 'Pause simulation (Space)' : 'Play animation (Space)'}
+            aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'}
           >
             {isPlaying ? (
               <AppIcon icon={PauseIcon} size={15} />
@@ -170,10 +191,11 @@ export const TapeBar: React.FC<TapeBarProps> = ({
             type="button"
             onClick={onStepForward}
             disabled={currentStepIndex >= maxStep}
-            className="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 transition-colors"
+            className="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
             title="Step forward (→)"
+            aria-label="Step forward"
           >
-            <AppIcon icon={NextIcon} size={15} />
+            <AppIcon icon={NextIcon} size={14} />
           </button>
 
           <button
@@ -181,11 +203,21 @@ export const TapeBar: React.FC<TapeBarProps> = ({
             onClick={onReset}
             className="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
             title="Reset simulation (R)"
+            aria-label="Reset simulation"
           >
-            <AppIcon icon={RefreshIcon} size={15} />
+            <AppIcon icon={RefreshIcon} size={14} />
           </button>
 
-          <span className="font-mono text-[11px] text-slate-400 tabular-nums px-1.5 min-w-[38px] text-center">
+          <button
+            type="button"
+            onClick={onCycleSpeed}
+            className="h-8 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 font-mono text-[11px] font-semibold text-teal-300 tabular-nums transition-colors"
+            title="Animation playback speed (0.5× · 1× · 2×)"
+          >
+            {playbackSpeed}×
+          </button>
+
+          <span className="font-mono text-[11px] text-slate-400 tabular-nums px-1 min-w-[36px] text-center">
             {currentStepIndex}/{maxStep}
           </span>
         </div>

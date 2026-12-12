@@ -181,3 +181,109 @@
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-slate-400 dark:bg-slate-600;
 }
+
+/* Automata Canvas Live Transition & State Animations */
+@keyframes sc-edge-beam {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.35;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sc-state-ripple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.78;
+    stroke-width: 2.6;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+    stroke-width: 0.6;
+  }
+}
+
+@keyframes sc-state-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.13);
+  }
+  75% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes sc-state-reject-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  70% {
+    transform: translateX(-2.5px);
+  }
+  88% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes sc-halo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sc-edge-beam {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: sc-edge-beam var(--sc-anim-dur, 440ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sc-state-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-state-ripple 620ms cubic-bezier(0.16, 1, 0.3, 1) var(--sc-ripple-delay, 260ms) both;
+}
+
+.sc-state-ripple-second {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-state-ripple 720ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--sc-ripple-delay, 260ms) + 140ms) both;
+}
+
+.sc-state-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-state-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--sc-ripple-delay, 240ms) both;
+}
+
+.sc-state-reject {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-state-reject-shake 420ms ease-in-out var(--sc-ripple-delay, 180ms) both;
+}
+
+.sc-halo-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-halo-spin 12s linear infinite;
+}

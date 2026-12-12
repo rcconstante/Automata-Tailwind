@@ -16,6 +16,7 @@ import {
   FlowConnectionIcon,
   FolderOpenIcon,
   HelpCircleIcon,
+  Home01Icon,
   ImageDownload02Icon,
   Layers01Icon,
   Loading03Icon,
@@ -24,13 +25,14 @@ import {
   Share08Icon,
   SparklesIcon,
   Sun03Icon,
+  VolumeHighIcon,
+  VolumeOffIcon,
   ZoomInAreaIcon,
   ZoomOutAreaIcon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '../components/AppIcon';
-import { BrandLogo } from '../components/BrandLogo';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
-import { RegexTargetType, TapeBar } from '../components/studio/TapeBar';
+import { PlaybackSpeed, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import {
   BatchTestsModal,
   CommandItem,
@@ -50,6 +52,15 @@ import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngin
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
 import { useTheme } from '../contexts/ThemeContext';
+import {
+  loadSfxEnabled,
+  playAcceptSfx,
+  playBuildSfx,
+  playPopSfx,
+  playRejectSfx,
+  playStepSfx,
+  saveSfxEnabled,
+} from '../lib/sfx';
 
 const STORAGE_KEY = 'statecraft-workspace-v1';
 
@@ -116,6 +127,13 @@ export default function Simulator() {
   const [inputString, setInputString] = useState<string>(() => activeMachine?.defaultInput ?? '11001010');
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
+  const [stepAnimKey, setStepAnimKey] = useState(0);
+  const [animDirection, setAnimDirection] = useState<'forward' | 'backward'>('forward');
+  const [sfxEnabled, setSfxEnabled] = useState<boolean>(loadSfxEnabled);
+
+  const animDurationMs = playbackSpeed === 0.5 ? 640 : playbackSpeed === 2 ? 240 : 440;
+  const playIntervalMs = playbackSpeed === 0.5 ? 1080 : playbackSpeed === 2 ? 420 : 740;
 
   const [inlineRegex, setInlineRegex] = useState<string>(
     () => activeMachine?.regex ?? '(a+b)*aba'
@@ -265,6 +283,14 @@ export default function Simulator() {
 
   useEffect(() => {
     fitToView(activeMachine);
+    if (activeMachine) {
+      if (activeMachine.type === 'DFA' || activeMachine.type === 'NFA' || activeMachine.type === 'eNFA') {
+        setInlineRegexTarget(activeMachine.type);
+      }
+      if (activeMachine.regex) {
+        setInlineRegex(activeMachine.regex);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
@@ -282,18 +308,91 @@ export default function Simulator() {
     [activeMachine]
   );
 
-  // Playback timer
+  const triggerStepFeedback = useCallback(
+    (nextIdx: number, dir: 'forward' | 'backward') => {
+      setAnimDirection(dir);
+      setStepAnimKey((k) => k + 1);
+      if (nextIdx > 0) {
+        playStepSfx(nextIdx, sfxEnabled);
+      } else {
+        playPopSfx(sfxEnabled);
+      }
+      const targetStep = steps[nextIdx];
+      if (dir === 'forward' && targetStep) {
+        if (targetStep.status === 'accepted') {
+          window.setTimeout(() => playAcceptSfx(sfxEnabled), Math.round(animDurationMs * 0.65));
+        } else if (targetStep.status === 'rejected') {
+          window.setTimeout(() => playRejectSfx(sfxEnabled), Math.round(animDurationMs * 0.6));
+        }
+      }
+    },
+    [animDurationMs, sfxEnabled, steps]
+  );
+
+  const handleStepForward = useCallback(() => {
+    setIsPlaying(false);
+    const maxIdx = Math.max(0, steps.length - 1);
+    if (safeStepIdx >= maxIdx) return;
+    const nextIdx = safeStepIdx + 1;
+    setCurrentStepIdx(nextIdx);
+    triggerStepFeedback(nextIdx, 'forward');
+  }, [safeStepIdx, steps.length, triggerStepFeedback]);
+
+  const handleStepBack = useCallback(() => {
+    setIsPlaying(false);
+    if (safeStepIdx <= 0) return;
+    const prevIdx = safeStepIdx - 1;
+    setCurrentStepIdx(prevIdx);
+    triggerStepFeedback(prevIdx, 'backward');
+  }, [safeStepIdx, triggerStepFeedback]);
+
+  const handleResetSimulation = useCallback(() => {
+    setIsPlaying(false);
+    setCurrentStepIdx(0);
+    setStepAnimKey(0);
+    playPopSfx(sfxEnabled);
+  }, [sfxEnabled]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (steps.length <= 1) return;
+    if (safeStepIdx >= steps.length - 1) {
+      setCurrentStepIdx(0);
+      setStepAnimKey(0);
+      setIsPlaying(true);
+    } else {
+      setIsPlaying((p) => !p);
+    }
+  }, [safeStepIdx, steps.length]);
+
+  const handleCycleSpeed = useCallback(() => {
+    setPlaybackSpeed((s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1));
+    playPopSfx(sfxEnabled);
+  }, [sfxEnabled]);
+
+  const handleToggleSfx = useCallback(() => {
+    setSfxEnabled((prev) => {
+      const next = !prev;
+      saveSfxEnabled(next);
+      if (next) playPopSfx(true);
+      return next;
+    });
+  }, []);
+
+  // Playback timer synchronized with SVG token animation speed
   useEffect(() => {
     if (!isPlaying) return;
     if (safeStepIdx >= steps.length - 1) {
       setIsPlaying(false);
       return;
     }
-    const timer = setTimeout(() => {
-      setCurrentStepIdx((prev) => Math.min(prev + 1, steps.length - 1));
-    }, 680);
-    return () => clearTimeout(timer);
-  }, [isPlaying, safeStepIdx, steps.length]);
+    const delay = safeStepIdx === 0 ? 180 : playIntervalMs;
+    const timer = window.setTimeout(() => {
+      const nextIdx = Math.min(safeStepIdx + 1, steps.length - 1);
+      setCurrentStepIdx(nextIdx);
+      triggerStepFeedback(nextIdx, 'forward');
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, playIntervalMs, safeStepIdx, steps.length, triggerStepFeedback]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -311,23 +410,15 @@ export default function Simulator() {
 
       if (e.code === 'Space') {
         e.preventDefault();
-        if (safeStepIdx >= steps.length - 1) {
-          setCurrentStepIdx(0);
-          setIsPlaying(true);
-        } else {
-          setIsPlaying((p) => !p);
-        }
+        handleTogglePlay();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setIsPlaying(false);
-        setCurrentStepIdx((prev) => Math.min(prev + 1, Math.max(0, steps.length - 1)));
+        handleStepForward();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        setIsPlaying(false);
-        setCurrentStepIdx((prev) => Math.max(prev - 1, 0));
+        handleStepBack();
       } else if (e.key.toLowerCase() === 'r') {
-        setIsPlaying(false);
-        setCurrentStepIdx(0);
+        handleResetSimulation();
       } else if (e.key.toLowerCase() === 's' && !e.metaKey && !e.ctrlKey) {
         setTool((t) => (t === 'add-state' ? 'select' : 'add-state'));
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey) {
@@ -336,7 +427,7 @@ export default function Simulator() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [safeStepIdx, steps.length]);
+  }, [handleResetSimulation, handleStepBack, handleStepForward, handleTogglePlay]);
 
   const updateActiveMachine = (updated: AutomatonMachine) => {
     setMachines((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
@@ -370,6 +461,7 @@ export default function Simulator() {
               compiled,
               `Rendered ${target === 'eNFA' ? 'ε-NFA' : target} (${compiled.states.length} states, ${compiled.transitions.length} edges)`
             );
+            playBuildSfx(sfxEnabled);
           } catch (err) {
             showToast(err instanceof Error ? err.message : 'Failed to compile regular expression.');
           } finally {
@@ -378,7 +470,7 @@ export default function Simulator() {
         }, 45);
       });
     },
-    [openMachineInNewTab, showToast]
+    [openMachineInNewTab, sfxEnabled, showToast]
   );
 
   const handleCreateBlank = (type: MachineType = 'DFA') => {
@@ -601,12 +693,15 @@ export default function Simulator() {
           if (action === 'enfa-to-nfa') {
             const res = convertEnfaToNfa(activeMachine);
             openMachineInNewTab(res, `Eliminated ε-transitions → NFA (${res.states.length} states).`);
+            playBuildSfx(sfxEnabled);
           } else if (action === 'nfa-to-dfa') {
             const res = convertNfaToDfa(activeMachine);
             openMachineInNewTab(res, `Converted to DFA (${res.states.length} states).`);
+            playBuildSfx(sfxEnabled);
           } else if (action === 'minimize') {
             const res = minimizeDfa(activeMachine);
             openMachineInNewTab(res, `Minimized DFA to ${res.states.length} states.`);
+            playBuildSfx(sfxEnabled);
           }
         } catch (err) {
           showToast(err instanceof Error ? err.message : 'Conversion failed.');
@@ -666,19 +761,21 @@ export default function Simulator() {
 
       {/* TOP FLOATING BAR */}
       <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
-        {/* Upper-Left Column: Full-Fledged Brand Lockup + Machine Pill & Main Regex Card Directly Below */}
+        {/* Upper-Left Column: Compact Home Button + Machine Pill (z-30) & Regex Builder Directly Below (z-10) */}
         <div
           className="pointer-events-auto flex flex-col items-start gap-2.5"
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <div className="relative flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+          <div className="relative z-30 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
             <Link
               to="/"
-              className="flex items-center hover:opacity-80 transition-opacity pr-2 border-r border-slate-200 dark:border-slate-800"
-              title="Back to Statecraft"
+              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title="Back to landing page"
+              aria-label="Back to landing page"
             >
-              <BrandLogo height={24} />
+              <AppIcon icon={Home01Icon} size={16} />
             </Link>
+            <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
 
           {/* Editable machine name */}
           {editingTitle ? (
@@ -721,7 +818,7 @@ export default function Simulator() {
             </button>
 
             {openTypeMenu && (
-              <div className="absolute left-0 top-full mt-2 w-40 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-40">
+              <div className="absolute left-0 top-full mt-2 w-40 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 z-50">
                 {(['DFA', 'NFA', 'eNFA', 'PDA'] as MachineType[]).map((t) => (
                   <button
                     key={t}
@@ -760,7 +857,7 @@ export default function Simulator() {
             </button>
 
             {openTabsMenu && (
-              <div className="absolute left-0 top-full mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden z-40">
+              <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden z-50">
                 <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Open Machines
@@ -816,8 +913,8 @@ export default function Simulator() {
           </div>
           </div>
 
-          {/* Main Regex Builder Panel directly below upper-left brand pill */}
-          <div className="w-[310px] sm:w-[348px] rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_28px_rgba(15,23,42,0.07)] overflow-hidden">
+          {/* Main Regex Builder Panel directly below upper-left machine pill (z-10 so menus above never clip) */}
+          <div className="relative z-10 w-[310px] sm:w-[348px] rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_28px_rgba(15,23,42,0.07)] overflow-hidden">
             <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
                 <AppIcon icon={CodeIcon} size={14} className="text-teal-700 dark:text-teal-400" />
@@ -910,28 +1007,19 @@ export default function Simulator() {
             onInputChange={(val) => {
               setInputString(val);
               setCurrentStepIdx(0);
+              setStepAnimKey(0);
               setIsPlaying(false);
             }}
             currentStepIndex={safeStepIdx}
             totalSteps={steps.length}
             activeStep={activeStep}
             isPlaying={isPlaying}
-            onTogglePlay={() => {
-              if (safeStepIdx >= steps.length - 1) {
-                setCurrentStepIdx(0);
-                setIsPlaying(true);
-              } else {
-                setIsPlaying((p) => !p);
-              }
-            }}
-            onStepForward={() => {
-              setIsPlaying(false);
-              setCurrentStepIdx((p) => Math.min(p + 1, Math.max(0, steps.length - 1)));
-            }}
-            onReset={() => {
-              setIsPlaying(false);
-              setCurrentStepIdx(0);
-            }}
+            playbackSpeed={playbackSpeed}
+            onCycleSpeed={handleCycleSpeed}
+            onTogglePlay={handleTogglePlay}
+            onStepBack={handleStepBack}
+            onStepForward={handleStepForward}
+            onReset={handleResetSimulation}
             onQuickCompileRegex={(pat, target) => {
               setInlineRegex(pat);
               setInlineRegexTarget(target);
@@ -1002,6 +1090,21 @@ export default function Simulator() {
             </button>
           </div>
 
+          {/* Sound Effects Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleSfx}
+            className={`p-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border shadow-[0_6px_24px_rgba(15,23,42,0.06)] transition-colors ${
+              sfxEnabled
+                ? 'border-teal-200 dark:border-teal-800/80 text-teal-700 dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-teal-950/40'
+                : 'border-slate-200/90 dark:border-slate-800 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }`}
+            title={sfxEnabled ? 'Sound effects: On (click to mute)' : 'Sound effects: Off (click to enable)'}
+            aria-label={sfxEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+          >
+            <AppIcon icon={sfxEnabled ? VolumeHighIcon : VolumeOffIcon} size={16} />
+          </button>
+
           {/* Theme Toggle */}
           <button
             onClick={toggleTheme}
@@ -1071,28 +1174,19 @@ export default function Simulator() {
           onInputChange={(val) => {
             setInputString(val);
             setCurrentStepIdx(0);
+            setStepAnimKey(0);
             setIsPlaying(false);
           }}
           currentStepIndex={safeStepIdx}
           totalSteps={steps.length}
           activeStep={activeStep}
           isPlaying={isPlaying}
-          onTogglePlay={() => {
-            if (safeStepIdx >= steps.length - 1) {
-              setCurrentStepIdx(0);
-              setIsPlaying(true);
-            } else {
-              setIsPlaying((p) => !p);
-            }
-          }}
-          onStepForward={() => {
-            setIsPlaying(false);
-            setCurrentStepIdx((p) => Math.min(p + 1, Math.max(0, steps.length - 1)));
-          }}
-          onReset={() => {
-            setIsPlaying(false);
-            setCurrentStepIdx(0);
-          }}
+          playbackSpeed={playbackSpeed}
+          onCycleSpeed={handleCycleSpeed}
+          onTogglePlay={handleTogglePlay}
+          onStepBack={handleStepBack}
+          onStepForward={handleStepForward}
+          onReset={handleResetSimulation}
           onQuickCompileRegex={(pat, target) => {
             setInlineRegex(pat);
             setInlineRegexTarget(target);
@@ -1124,6 +1218,10 @@ export default function Simulator() {
           machine={activeMachine}
           onChange={updateActiveMachine}
           activeStep={activeStep}
+          stepAnimKey={stepAnimKey}
+          animDurationMs={animDurationMs}
+          animDirection={animDirection}
+          onElementCreated={() => playPopSfx(sfxEnabled)}
           tool={tool}
           onToolReset={() => setTool('select')}
           zoom={zoom}
