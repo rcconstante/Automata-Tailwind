@@ -184,8 +184,32 @@ export function compileRegexToMachine(
       case 'concat': {
         const left = build(node.left);
         const right = build(node.right);
-        addEdge(left.accept, right.start, EPSILON);
-        return { start: left.start, accept: right.accept };
+        // Merge right.start directly into left.accept to avoid redundant ε-glue states
+        for (const t of transitions) {
+          if (t.from === right.start) t.from = left.accept;
+          if (t.to === right.start) t.to = left.accept;
+        }
+        // Deduplicate any edges that became parallel after merge
+        const mergedMap = new Map<string, TransitionEdge>();
+        for (const t of transitions) {
+          const key = `${t.from}=>${t.to}`;
+          const prev = mergedMap.get(key);
+          if (prev) {
+            for (const sym of t.symbols) {
+              if (!prev.symbols.includes(sym)) prev.symbols.push(sym);
+            }
+          } else {
+            mergedMap.set(key, t);
+          }
+        }
+        transitions.length = 0;
+        mergedMap.forEach((t) => transitions.push(t));
+        const removeIdx = states.findIndex((s) => s.id === right.start);
+        if (removeIdx !== -1) states.splice(removeIdx, 1);
+        return {
+          start: left.start,
+          accept: right.accept === right.start ? left.accept : right.accept,
+        };
       }
       case 'union': {
         const s = newState();
@@ -221,15 +245,33 @@ export function compileRegexToMachine(
   };
 
   const frag = build(ast);
-  for (const s of states) {
-    if (s.id === frag.start) s.isInitial = true;
-    if (s.id === frag.accept) s.isAccept = true;
-  }
+  // Relabel states cleanly q0, q1, ... starting from frag.start
+  const startNode = states.find((s) => s.id === frag.start)!;
+  const ordered = [startNode, ...states.filter((s) => s.id !== frag.start)];
+  const relabelMap = new Map<string, string>();
+  const cleanStates: StateNode[] = ordered.map((s, idx) => {
+    const newId = `q${idx}`;
+    relabelMap.set(s.id, newId);
+    return {
+      id: newId,
+      label: newId,
+      x: 0,
+      y: 0,
+      isInitial: s.id === frag.start,
+      isAccept: s.id === frag.accept,
+    };
+  });
+  const cleanTransitions: TransitionEdge[] = transitions.map((t, idx) => ({
+    id: `t_${idx + 1}`,
+    from: relabelMap.get(t.from)!,
+    to: relabelMap.get(t.to)!,
+    symbols: [...t.symbols],
+  }));
 
   // Extract a reasonable sample input from the alphabet
   const chars = Array.from(
     new Set(
-      transitions
+      cleanTransitions
         .flatMap((t) => t.symbols)
         .filter((sym) => sym !== EPSILON)
     )
@@ -242,8 +284,8 @@ export function compileRegexToMachine(
     type: 'eNFA',
     description: `Compiled from regular expression ${regex}`,
     regex,
-    states,
-    transitions,
+    states: cleanStates,
+    transitions: cleanTransitions,
     defaultInput: sampleInput,
   };
 

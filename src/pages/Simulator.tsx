@@ -16,8 +16,10 @@ import {
   FlowConnectionIcon,
   FolderOpenIcon,
   HelpCircleIcon,
+  Home09Icon,
   ImageDownload02Icon,
   Layers01Icon,
+  Loading03Icon,
   Maximize02Icon,
   Moon02Icon,
   Share08Icon,
@@ -28,7 +30,7 @@ import {
 import { AppIcon } from '../components/AppIcon';
 import { BrandLogo } from '../components/BrandLogo';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
-import { TapeBar } from '../components/studio/TapeBar';
+import { BarMode, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import {
   BatchTestsModal,
   CommandItem,
@@ -44,6 +46,7 @@ import {
   simulateMachine,
   validateMachineStructure,
 } from '../engine/automataEngine';
+import { compileRegexToMachine } from '../engine/regexEngine';
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
 import { useTheme } from '../contexts/ThemeContext';
@@ -114,6 +117,14 @@ export default function Simulator() {
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
 
+  const [barMode, setBarMode] = useState<BarMode>('tape');
+  const [inlineRegex, setInlineRegex] = useState<string>(
+    () => activeMachine?.regex ?? '(aa+bb)(a+b)*(aba+bab+bbb+aaa)(ab+ba)*(bb+aa)(a+b)*(a*ba*ba*)(bab+bba+bbb+aba)(a+b)*'
+  );
+  const [inlineRegexTarget, setInlineRegexTarget] = useState<RegexTargetType>('DFA');
+  const [isCompiling, setIsCompiling] = useState(false);
+  const [compilingLabel, setCompilingLabel] = useState('Compiling & rendering automaton…');
+
   const [tool, setTool] = useState<CanvasTool>('select');
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -162,6 +173,18 @@ export default function Simulator() {
     const exampleId = searchParams.get('example');
     const demo = searchParams.get('demo');
     const shared = searchParams.get('m');
+    const regexParam = searchParams.get('regex');
+    const typeParam = searchParams.get('type') as RegexTargetType | null;
+
+    if (regexParam) {
+      const target: RegexTargetType =
+        typeParam === 'NFA' || typeParam === 'eNFA' ? typeParam : 'DFA';
+      setInlineRegex(regexParam);
+      setInlineRegexTarget(target);
+      handleCompileRegexAsync(regexParam, target);
+      setSearchParams({}, { replace: true });
+      return;
+    }
 
     if (shared) {
       try {
@@ -319,15 +342,43 @@ export default function Simulator() {
     setIsPlaying(false);
   };
 
-  const openMachineInNewTab = (machine: AutomatonMachine, message?: string) => {
+  const openMachineInNewTab = useCallback((machine: AutomatonMachine, message?: string) => {
     const fresh = cloneMachine(machine);
     setMachines((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);
     setInputString(fresh.defaultInput ?? '');
+    if (fresh.regex) setInlineRegex(fresh.regex);
     setCurrentStepIdx(0);
     setIsPlaying(false);
     if (message) showToast(message);
-  };
+  }, [showToast]);
+
+  const handleCompileRegexAsync = useCallback(
+    (pattern: string, target: RegexTargetType) => {
+      const cleaned = pattern.trim();
+      if (!cleaned) return;
+      setCompilingLabel(`Compiling ${target === 'eNFA' ? 'ε-NFA' : target} & arranging states…`);
+      setIsCompiling(true);
+      // Yield two animation frames so the loading indicator paints smoothly before computation
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          try {
+            const compiled = compileRegexToMachine(cleaned, target);
+            openMachineInNewTab(
+              compiled,
+              `Rendered ${target === 'eNFA' ? 'ε-NFA' : target} (${compiled.states.length} states, ${compiled.transitions.length} edges)`
+            );
+            setBarMode('tape');
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Failed to compile regular expression.');
+          } finally {
+            setIsCompiling(false);
+          }
+        }, 45);
+      });
+    },
+    [openMachineInNewTab, showToast]
+  );
 
   const handleCreateBlank = (type: MachineType = 'DFA') => {
     const count = machines.length + 1;
@@ -535,20 +586,34 @@ export default function Simulator() {
       showToast('Finite automaton conversions apply to DFA, NFA, and ε-NFA.');
       return;
     }
-    try {
-      if (action === 'enfa-to-nfa') {
-        const res = convertEnfaToNfa(activeMachine);
-        openMachineInNewTab(res, 'Eliminated ε-transitions → NFA.');
-      } else if (action === 'nfa-to-dfa') {
-        const res = convertNfaToDfa(activeMachine);
-        openMachineInNewTab(res, 'Converted to equivalent DFA via subset construction.');
-      } else if (action === 'minimize') {
-        const res = minimizeDfa(activeMachine);
-        openMachineInNewTab(res, `Minimized DFA to ${res.states.length} states.`);
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Conversion failed.');
-    }
+    setCompilingLabel(
+      action === 'minimize'
+        ? 'Minimizing DFA states…'
+        : action === 'nfa-to-dfa'
+        ? 'Running subset construction…'
+        : 'Eliminating ε-transitions…'
+    );
+    setIsCompiling(true);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        try {
+          if (action === 'enfa-to-nfa') {
+            const res = convertEnfaToNfa(activeMachine);
+            openMachineInNewTab(res, `Eliminated ε-transitions → NFA (${res.states.length} states).`);
+          } else if (action === 'nfa-to-dfa') {
+            const res = convertNfaToDfa(activeMachine);
+            openMachineInNewTab(res, `Converted to DFA (${res.states.length} states).`);
+          } else if (action === 'minimize') {
+            const res = minimizeDfa(activeMachine);
+            openMachineInNewTab(res, `Minimized DFA to ${res.states.length} states.`);
+          }
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Conversion failed.');
+        } finally {
+          setIsCompiling(false);
+        }
+      }, 40);
+    });
   };
 
   const commandItems: CommandItem[] = useMemo(
@@ -600,18 +665,21 @@ export default function Simulator() {
 
       {/* TOP FLOATING BAR */}
       <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
-        {/* Top-Left Brand + Machine Selector Pill */}
+        {/* Top-Left Brand + Home + Machine Selector Pill */}
         <div
-          className="pointer-events-auto relative flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
+          className="pointer-events-auto relative flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
           onMouseDown={(e) => e.stopPropagation()}
         >
           <Link
             to="/"
-            className="flex items-center pr-1.5 border-r border-slate-200 dark:border-slate-800 hover:opacity-80 transition-opacity"
-            title="Back to Statecraft home"
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            title="Back to Statecraft landing page"
           >
-            <BrandLogo size={24} showWordmark={false} />
+            <BrandLogo size={20} showWordmark={false} />
+            <AppIcon icon={Home09Icon} size={15} />
           </Link>
+
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
 
           {/* Editable machine name */}
           {editingTitle ? (
@@ -686,7 +754,7 @@ export default function Simulator() {
                 setOpenTabsMenu((o) => !o);
                 setOpenTypeMenu(false);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-1"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-1 whitespace-nowrap"
             >
               <span>{machines.length} open</span>
               <AppIcon icon={ArrowDown01Icon} size={13} />
@@ -749,12 +817,14 @@ export default function Simulator() {
           </div>
         </div>
 
-        {/* Top-Center Floating Dark Tape Runner */}
+        {/* Top-Center Floating Dark Tape / Inline Regex Bar */}
         <div
           className="pointer-events-auto hidden md:block"
           onMouseDown={(e) => e.stopPropagation()}
         >
           <TapeBar
+            mode={barMode}
+            onModeChange={setBarMode}
             input={inputString}
             onInputChange={(val) => {
               setInputString(val);
@@ -781,6 +851,12 @@ export default function Simulator() {
               setIsPlaying(false);
               setCurrentStepIdx(0);
             }}
+            regexText={inlineRegex}
+            onRegexTextChange={setInlineRegex}
+            regexTarget={inlineRegexTarget}
+            onRegexTargetChange={setInlineRegexTarget}
+            onCompileRegex={handleCompileRegexAsync}
+            isCompiling={isCompiling}
           />
         </div>
 
@@ -911,6 +987,8 @@ export default function Simulator() {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <TapeBar
+          mode={barMode}
+          onModeChange={setBarMode}
           input={inputString}
           onInputChange={(val) => {
             setInputString(val);
@@ -937,8 +1015,31 @@ export default function Simulator() {
             setIsPlaying(false);
             setCurrentStepIdx(0);
           }}
+          regexText={inlineRegex}
+          onRegexTextChange={setInlineRegex}
+          regexTarget={inlineRegexTarget}
+          onRegexTargetChange={setInlineRegexTarget}
+          onCompileRegex={handleCompileRegexAsync}
+          isCompiling={isCompiling}
         />
       </div>
+
+      {/* COMPILING / RENDERING LOADING OVERLAY */}
+      {isCompiling && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/20 dark:bg-slate-950/45 backdrop-blur-[2px]">
+          <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <AppIcon icon={Loading03Icon} size={20} className="text-teal-600 dark:text-teal-400 animate-spin" />
+            <div>
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                {compilingLabel}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Building states, transitions, and graph layout
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MAIN FULL-VIEWPORT CANVAS */}
       <div ref={canvasWrapperRef} className="flex-1 w-full h-full">
@@ -1151,9 +1252,11 @@ export default function Simulator() {
       <RegexCompilerModal
         open={regexModalOpen}
         onClose={() => setRegexModalOpen(false)}
-        onCompile={(compiled) =>
-          openMachineInNewTab(compiled, `Compiled "${compiled.regex}" to ${compiled.type}.`)
-        }
+        onCompile={(pattern, target) => {
+          setInlineRegex(pattern);
+          setInlineRegexTarget(target);
+          handleCompileRegexAsync(pattern, target);
+        }}
       />
 
       <ExamplesModal

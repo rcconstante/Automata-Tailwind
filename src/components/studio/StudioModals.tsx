@@ -15,7 +15,7 @@ import {
 import { AppIcon } from '../AppIcon';
 import { AutomatonMachine, BatchTestResult } from '../../engine/types';
 import { EXAMPLE_MACHINES } from '../../engine/examples';
-import { compileRegexToMachine, validateRegexSyntax } from '../../engine/regexEngine';
+import { validateRegexSyntax } from '../../engine/regexEngine';
 import { runBatchTests } from '../../engine/automataEngine';
 
 const MACHINE_BADGE_STYLES: Record<AutomatonMachine['type'], string> = {
@@ -36,7 +36,7 @@ const REGEX_PRESETS = [
 interface RegexModalProps {
   open: boolean;
   onClose: () => void;
-  onCompile: (machine: AutomatonMachine) => void;
+  onCompile: (pattern: string, targetType: 'DFA' | 'NFA' | 'eNFA') => void;
 }
 
 export const RegexCompilerModal: React.FC<RegexModalProps> = ({ open, onClose, onCompile }) => {
@@ -51,14 +51,9 @@ export const RegexCompilerModal: React.FC<RegexModalProps> = ({ open, onClose, o
   const handleCompile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validation.valid) return;
-    try {
-      const built = compileRegexToMachine(pattern, targetType);
-      setCompileError('');
-      onCompile(built);
-      onClose();
-    } catch (err) {
-      setCompileError(err instanceof Error ? err.message : 'Could not compile regular expression.');
-    }
+    setCompileError('');
+    onCompile(pattern, targetType);
+    onClose();
   };
 
   return (

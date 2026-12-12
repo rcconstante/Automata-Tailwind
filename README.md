@@ -26,10 +26,20 @@ Full-viewport blueprint canvas with floating tape execution controls, contextual
 
 ![Statecraft Automata Studio](docs/screenshot-studio.png)
 
-### Landing Page & Live Hero Sandbox
-Playable automaton right on the landing page with interactive bit toggling, instant regex compiler preview, and curated worked examples.
+### Landing Page & Interactive Regex Workbench
+Centered monument hero with an embedded live Regex-to-Automaton workbench (DFA / NFA / ε-NFA) and instant tape tracing.
 
 ![Statecraft Landing Page](docs/screenshot-landing.png)
+
+### Large 25-State Minimized DFA from Regular Expression
+Compiles complex textbook regular expressions like `(aa+bb)(a+b)*(aba+bab+bbb+aaa)(ab+ba)*(bb+aa)(a+b)*(a*ba*ba*)(bab+bba+bbb+aba)(a+b)*` in milliseconds with clean layered layout and auto-discovered accepted inputs.
+
+![Statecraft 25-State Regex DFA](docs/screenshot-regex-25.png)
+
+### Pricing — Free Web + $10 USD Pro (Apple App Store IAP)
+Free web studio with account creation and one-time $10 USD Pro upgrades via Apple In-App Purchase.
+
+![Statecraft Pricing](docs/screenshot-pricing.png)
 
 ### Pushdown Automaton (PDA) with Live Stack Tracing
 Automatic stack frame visualization tracking pushes, pops, and the bottom sentinel (`$`) symbol by symbol.

@@ -1,23 +1,31 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AppleIcon,
   ArrowDataTransferHorizontalIcon,
   ArrowRight02Icon,
+  CancelCircleIcon,
   CheckListIcon,
   CheckmarkCircle02Icon,
   CodeIcon,
+  CrownIcon,
   Download04Icon,
+  Layers01Icon,
+  Loading03Icon,
   NextIcon,
   PauseIcon,
   PlayIcon,
   RefreshIcon,
   SparklesIcon,
+  UserCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '../components/AppIcon';
 import { AutomataCanvas } from '../components/studio/AutomataCanvas';
-import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
+import { EXAMPLE_MACHINES } from '../engine/examples';
 import { simulateMachine } from '../engine/automataEngine';
 import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngine';
+import { AutomatonMachine } from '../engine/types';
+import { useAccount } from '../contexts/AccountContext';
 
 const TYPE_PILL: Record<string, string> = {
   DFA: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800',
@@ -26,217 +34,295 @@ const TYPE_PILL: Record<string, string> = {
   PDA: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800',
 };
 
-const CORE_PILLARS = [
+const QUICK_PATTERNS = [
+  { label: '(a+b)*aba', pattern: '(a+b)*aba' },
+  { label: '(0+1)*01', pattern: '(0+1)*01' },
+  { label: '(aa+bb)(a+b)*', pattern: '(aa+bb)(a+b)*' },
   {
-    code: '01 · TRACE',
-    icon: PlayIcon,
-    title: 'Step symbol by symbol',
-    body: 'Watch active states, fired edges, parallel NFA branches, and live PDA stack frames animate in lockstep with the tape head.',
-  },
-  {
-    code: '02 · COMPILE',
-    icon: CodeIcon,
-    title: 'Regex to minimized DFA',
-    body: 'Type any regular expression like (a+b)*aba and compile straight to Thompson ε-NFA, NFA, or partition-minimized DFA.',
-  },
-  {
-    code: '03 · CONVERT',
-    icon: ArrowDataTransferHorizontalIcon,
-    title: 'Formal transformations',
-    body: 'Eliminate ε-transitions, run subset construction, minimize equivalent states, and auto-arrange graphs in a single click.',
-  },
-  {
-    code: '04 · EXPORT',
-    icon: Download04Icon,
-    title: 'Local-first & portable',
-    body: 'Everything persists privately in your browser. Run batch test suites, copy shareable links, or export 2× PNG, SVG, and JSON.',
+    label: '25-state Challenge',
+    pattern: '(aa+bb)(a+b)*(aba+bab+bbb+aaa)(ab+ba)*(bb+aa)(a+b)*(a*ba*ba*)(bab+bba+bbb+aba)(a+b)*',
   },
 ];
 
+function computeViewBox(machine: AutomatonMachine): string {
+  if (machine.states.length === 0) return '0 0 800 360';
+  const xs = machine.states.map((s) => s.x);
+  const ys = machine.states.map((s) => s.y);
+  const padX = 95;
+  const padY = 85;
+  const minX = Math.min(...xs) - padX;
+  const minY = Math.min(...ys) - padY;
+  const w = Math.max(460, Math.max(...xs) + padX - minX);
+  const h = Math.max(240, Math.max(...ys) + padY - minY);
+  return `${Math.round(minX)} ${Math.round(minY)} ${Math.round(w)} ${Math.round(h)}`;
+}
+
 export default function Home() {
   const navigate = useNavigate();
+  const { account, openAuthModal } = useAccount();
 
-  // Hero interactive mini-simulator state
-  const [heroInput, setHeroInput] = useState(HERO_DEMO_MACHINE.defaultInput);
-  const [heroStepIdx, setHeroStepIdx] = useState(1);
-  const [heroPlaying, setHeroPlaying] = useState(false);
-
-  // Quick Regex try-it box
-  const [quickRegex, setQuickRegex] = useState('(a+b)*aba');
-
-  const heroSteps = useMemo(
-    () => simulateMachine(HERO_DEMO_MACHINE, heroInput),
-    [heroInput]
+  // Interactive Centerpiece Workbench state
+  const [pattern, setPattern] = useState('(a+b)*aba');
+  const [targetType, setTargetType] = useState<'DFA' | 'NFA' | 'eNFA'>('DFA');
+  const [workbenchMachine, setWorkbenchMachine] = useState<AutomatonMachine>(() =>
+    compileRegexToMachine('(a+b)*aba', 'DFA')
   );
+  const [isBuilding, setIsBuilding] = useState(false);
+  const [simInput, setSimInput] = useState<string>(() => workbenchMachine.defaultInput);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
 
-  const safeHeroIdx = Math.min(heroStepIdx, Math.max(0, heroSteps.length - 1));
-  const activeHeroStep = heroSteps[safeHeroIdx] ?? null;
+  const syntax = useMemo(() => validateRegexSyntax(pattern), [pattern]);
+  const steps = useMemo(
+    () => simulateMachine(workbenchMachine, simInput),
+    [workbenchMachine, simInput]
+  );
+  const safeStepIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
+  const activeStep = steps[safeStepIdx] ?? null;
 
   useEffect(() => {
-    if (!heroPlaying) return;
-    if (safeHeroIdx >= heroSteps.length - 1) {
-      setHeroPlaying(false);
+    if (!playing) return;
+    if (safeStepIdx >= steps.length - 1) {
+      setPlaying(false);
       return;
     }
     const timer = setTimeout(() => {
-      setHeroStepIdx((prev) => Math.min(prev + 1, heroSteps.length - 1));
-    }, 750);
+      setStepIdx((prev) => Math.min(prev + 1, steps.length - 1));
+    }, 620);
     return () => clearTimeout(timer);
-  }, [heroPlaying, safeHeroIdx, heroSteps.length]);
+  }, [playing, safeStepIdx, steps.length]);
 
-  const quickValidation = useMemo(() => validateRegexSyntax(quickRegex), [quickRegex]);
-  const quickPreview = useMemo(() => {
-    if (!quickValidation.valid) return null;
-    try {
-      return compileRegexToMachine(quickRegex, 'DFA');
-    } catch {
-      return null;
-    }
-  }, [quickRegex, quickValidation.valid]);
-
-  const toggleBit = (idx: number) => {
-    const arr = heroInput.split('');
-    arr[idx] = arr[idx] === '1' ? '0' : '1';
-    setHeroInput(arr.join(''));
-    setHeroStepIdx(0);
-    setHeroPlaying(false);
+  const buildPattern = (nextPattern: string, nextType: 'DFA' | 'NFA' | 'eNFA') => {
+    if (!validateRegexSyntax(nextPattern).valid) return;
+    setIsBuilding(true);
+    setPlaying(false);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        try {
+          const built = compileRegexToMachine(nextPattern, nextType);
+          setWorkbenchMachine(built);
+          setSimInput(built.defaultInput);
+          setStepIdx(0);
+        } finally {
+          setIsBuilding(false);
+        }
+      }, 45);
+    });
   };
 
-  const handleOpenQuickRegex = () => {
-    if (!quickPreview) return;
-    try {
-      const encoded = btoa(encodeURIComponent(JSON.stringify(quickPreview)));
-      navigate(`/simulator?m=${encoded}`);
-    } catch {
-      navigate('/simulator');
-    }
+  const handleOpenInStudio = () => {
+    navigate(
+      `/simulator?regex=${encodeURIComponent(pattern)}&type=${encodeURIComponent(targetType)}`
+    );
   };
+
+  const viewBox = useMemo(() => computeViewBox(workbenchMachine), [workbenchMachine]);
 
   return (
     <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0B0F17]">
-      {/* HERO SECTION */}
-      <section className="border-b border-slate-200/80 dark:border-slate-800/80 overflow-hidden">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-12">
-          {/* Left Editorial Column */}
-          <div className="lg:col-span-6 px-6 sm:px-10 lg:px-12 py-16 lg:py-24 flex flex-col justify-center">
-            <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs mb-7">
+      {/* CENTERED MONUMENT HERO + FULL-WIDTH INTERACTIVE WORKBENCH */}
+      <section className="relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80">
+        {/* Subtle radial top glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[760px] h-[360px] rounded-full bg-teal-500/10 dark:bg-teal-400/10 blur-3xl"
+        />
+
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20 pb-16 sm:pb-24">
+          {/* Centered editorial header */}
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs mb-6">
               <span className="w-2 h-2 rounded-full bg-teal-500" />
-              <span className="font-mono text-[11px] font-medium tracking-wider uppercase text-slate-600 dark:text-slate-300">
-                DFA · NFA · ε-NFA · PDA · Regex Engine
+              <span className="font-mono text-[11px] font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300">
+                Statecraft Studio · Web + Apple App Store
               </span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-[-0.035em] text-slate-900 dark:text-white leading-[1.06] mb-6">
-              Craft formal machines.
-              <br />
-              <span className="text-teal-700 dark:text-teal-400">Trace every state.</span>
+            <h1 className="text-4xl sm:text-5xl lg:text-[62px] font-extrabold tracking-[-0.04em] text-slate-900 dark:text-white leading-[1.04] mb-5">
+              Design automata at the{' '}
+              <span className="text-teal-700 dark:text-teal-400">speed of thought.</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl mb-8">
-              An interactive blueprint studio for automata theory. Draw states and curved
-              transitions directly on canvas, compile regular expressions to minimized DFAs,
-              and step through inputs one symbol at a time.
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto mb-8">
+              Compile complex regular expressions straight into minimized DFAs, NFAs, or ε-NFAs,
+              trace pushdown stacks live, and sketch formal machines on a distraction-free blueprint
+              canvas.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 mb-12">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/simulator"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold shadow-sm transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 text-white text-sm font-semibold shadow-sm transition-colors"
               >
-                <span>Start building</span>
+                <span>Launch Web Studio</span>
                 <AppIcon icon={ArrowRight02Icon} size={16} />
               </Link>
-              <a
-                href="#examples"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-200 text-sm font-semibold transition-colors"
+              <button
+                type="button"
+                onClick={() => openAuthModal(account ? 'upgrade' : 'signup')}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-400 dark:hover:border-teal-600 text-slate-800 dark:text-slate-200 text-sm font-semibold transition-colors"
               >
-                <span>Browse examples</span>
-              </a>
-            </div>
-
-            {/* Clean factual workbench specs */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-7 border-t border-slate-200/80 dark:border-slate-800/80">
-              <div>
-                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">4</div>
-                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                  Machine models
-                </div>
-              </div>
-              <div>
-                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">Regex</div>
-                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                  Live compiler
-                </div>
-              </div>
-              <div>
-                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">100%</div>
-                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                  Client-side
-                </div>
-              </div>
-              <div>
-                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">Free</div>
-                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                  No sign-up
-                </div>
-              </div>
+                <AppIcon icon={UserCircleIcon} size={16} />
+                <span>{account ? `Account (${account.name})` : 'Create Free Account'}</span>
+              </button>
             </div>
           </div>
 
-          {/* Right Live Interactive Blueprint Sandbox */}
-          <div className="lg:col-span-6 relative border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-slate-800/80 bg-blueprint-grid min-h-[430px] lg:min-h-[560px] flex flex-col justify-between p-5 sm:p-7">
-            {/* Subtle top bar inside hero preview */}
-            <div className="flex items-center justify-between gap-2 z-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 shadow-xs text-xs">
-                <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  {HERO_DEMO_MACHINE.name}
-                </span>
-                <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                  DFA
-                </span>
+          {/* FULL-WIDTH INTERACTIVE REGEX-TO-AUTOMATON WORKBENCH STAGE */}
+          <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0E1420] shadow-[0_24px_70px_rgba(15,23,42,0.10)] overflow-hidden">
+            {/* Dark Studio Chrome Header */}
+            <div className="bg-[#121622] text-slate-100 px-4 sm:px-5 py-3.5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-700" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    buildPattern(pattern, targetType);
+                  }}
+                  className="flex items-center gap-2 flex-1 min-w-0"
+                >
+                  <div className="relative flex-1 min-w-0">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-400">
+                      REGEX
+                    </span>
+                    <input
+                      type="text"
+                      value={pattern}
+                      onChange={(e) => setPattern(e.target.value)}
+                      placeholder="Enter regular expression..."
+                      className={`w-full pl-16 pr-3 py-2 rounded-xl bg-slate-900 border font-mono text-xs text-white focus:outline-none ${
+                        syntax.valid
+                          ? 'border-slate-700 focus:border-teal-500'
+                          : 'border-rose-500'
+                      }`}
+                    />
+                  </div>
+
+                  {/* DFA / NFA / eNFA selector */}
+                  <div className="flex items-center p-0.5 rounded-xl bg-slate-900 border border-slate-800 shrink-0">
+                    {(['DFA', 'NFA', 'eNFA'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          setTargetType(t);
+                          buildPattern(pattern, t);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-semibold transition-colors ${
+                          targetType === t
+                            ? 'bg-teal-600 text-white'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {t === 'eNFA' ? 'ε-NFA' : t}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!syntax.valid || isBuilding}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 text-xs font-bold transition-colors shrink-0"
+                  >
+                    <AppIcon
+                      icon={isBuilding ? Loading03Icon : SparklesIcon}
+                      size={14}
+                      className={isBuilding ? 'animate-spin' : ''}
+                    />
+                    <span className="hidden sm:inline">{isBuilding ? 'Building…' : 'Render'}</span>
+                  </button>
+                </form>
               </div>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-md border border-slate-200/70 dark:border-slate-800">
-                Click any bit below to toggle
-              </span>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {QUICK_PATTERNS.map((qp) => (
+                  <button
+                    key={qp.label}
+                    type="button"
+                    onClick={() => {
+                      setPattern(qp.pattern);
+                      buildPattern(qp.pattern, targetType);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-mono text-[11px] border transition-colors ${
+                      pattern === qp.pattern
+                        ? 'bg-teal-500/20 border-teal-500/50 text-teal-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                    }`}
+                  >
+                    {qp.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Live SVG Automaton */}
-            <div className="flex-1 flex items-center justify-center my-2">
+            {/* Live Blueprint Graph Area */}
+            <div className="relative bg-blueprint-grid h-[340px] sm:h-[390px] w-full">
+              {!syntax.valid && (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-mono shadow-md">
+                  {syntax.error}
+                </div>
+              )}
+
+              {isBuilding && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70 dark:bg-slate-950/70 backdrop-blur-xs">
+                  <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    <AppIcon icon={Loading03Icon} size={16} className="text-teal-600 animate-spin" />
+                    <span>Compiling &amp; arranging states…</span>
+                  </div>
+                </div>
+              )}
+
               <AutomataCanvas
-                machine={HERO_DEMO_MACHINE}
-                activeStep={activeHeroStep}
+                machine={workbenchMachine}
+                activeStep={activeStep}
                 readonly
-                viewBox="40 35 450 300"
-                className="w-full h-[300px] sm:h-[340px]"
+                viewBox={viewBox}
+                className="w-full h-full"
               />
+
+              {/* Subtle bottom-right metadata pill */}
+              <div className="absolute bottom-3 right-4 z-10 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                <span className="font-semibold text-teal-700 dark:text-teal-400">
+                  {workbenchMachine.type === 'eNFA' ? 'ε-NFA' : workbenchMachine.type}
+                </span>
+                <span>·</span>
+                <span>{workbenchMachine.states.length} states</span>
+                <span>·</span>
+                <span>{workbenchMachine.transitions.length} edges</span>
+              </div>
             </div>
 
-            {/* Live Interactive Dark Tape Control Bar */}
-            <div className="z-10 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#141722] text-white border border-slate-800 shadow-xl">
-              <div className="flex items-center gap-2">
+            {/* Bottom Interactive Trace Bar */}
+            <div className="px-4 sm:px-5 py-3 bg-slate-50 dark:bg-[#111622] border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => {
-                    if (safeHeroIdx >= heroSteps.length - 1) {
-                      setHeroStepIdx(0);
-                      setHeroPlaying(true);
+                    if (safeStepIdx >= steps.length - 1) {
+                      setStepIdx(0);
+                      setPlaying(true);
                     } else {
-                      setHeroPlaying((p) => !p);
+                      setPlaying((p) => !p);
                     }
                   }}
-                  className="w-8 h-8 rounded-lg bg-teal-600 hover:bg-teal-500 flex items-center justify-center transition-colors"
-                  title={heroPlaying ? 'Pause' : 'Play'}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-xs font-semibold transition-colors"
                 >
-                  <AppIcon icon={heroPlaying ? PauseIcon : PlayIcon} size={15} />
+                  <AppIcon icon={playing ? PauseIcon : PlayIcon} size={13} />
+                  <span>{playing ? 'Pause' : 'Trace'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setHeroPlaying(false);
-                    setHeroStepIdx((i) => Math.min(i + 1, heroSteps.length - 1));
+                    setPlaying(false);
+                    setStepIdx((i) => Math.min(i + 1, Math.max(0, steps.length - 1)));
                   }}
-                  disabled={safeHeroIdx >= heroSteps.length - 1}
-                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 flex items-center justify-center transition-colors"
+                  disabled={safeStepIdx >= steps.length - 1}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                   title="Step forward"
                 >
                   <AppIcon icon={NextIcon} size={14} />
@@ -244,185 +330,213 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => {
-                    setHeroPlaying(false);
-                    setHeroStepIdx(0);
+                    setPlaying(false);
+                    setStepIdx(0);
                   }}
-                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition-colors"
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                   title="Reset"
                 >
                   <AppIcon icon={RefreshIcon} size={14} />
                 </button>
 
-                <div className="flex items-center gap-1 ml-1">
-                  {heroInput.split('').map((bit, idx) => {
-                    const isHead = safeHeroIdx > 0 && idx === safeHeroIdx - 1;
-                    const status = activeHeroStep?.status;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => toggleBit(idx)}
-                        title="Click to flip bit"
-                        className={`w-7 h-7 rounded-md font-mono text-xs font-medium border transition-all ${
-                          isHead && status === 'accepted'
-                            ? 'bg-emerald-500 border-emerald-400 text-white scale-105'
-                            : isHead && status === 'rejected'
-                            ? 'bg-rose-500 border-rose-400 text-white scale-105'
-                            : isHead
-                            ? 'bg-teal-500 border-teal-400 text-white scale-105'
-                            : 'bg-slate-800/90 border-slate-700 text-slate-200 hover:border-teal-500/70'
-                        }`}
-                      >
-                        {bit}
-                      </button>
-                    );
-                  })}
+                <div className="flex items-center gap-1.5 ml-1">
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    Test string:
+                  </span>
+                  <input
+                    type="text"
+                    value={simInput}
+                    onChange={(e) => {
+                      setSimInput(e.target.value.replace(/\s+/g, ''));
+                      setStepIdx(0);
+                      setPlaying(false);
+                    }}
+                    className="w-36 sm:w-44 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  />
                 </div>
+
+                {activeStep && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold ${
+                      activeStep.status === 'accepted'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : activeStep.status === 'rejected'
+                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                        : 'bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {activeStep.status === 'accepted' && (
+                      <AppIcon icon={CheckmarkCircle02Icon} size={13} />
+                    )}
+                    {activeStep.status === 'rejected' && (
+                      <AppIcon icon={CancelCircleIcon} size={13} />
+                    )}
+                    <span>
+                      {activeStep.status === 'accepted'
+                        ? 'Accepted'
+                        : activeStep.status === 'rejected'
+                        ? 'Rejected'
+                        : `Step ${safeStepIdx}/${Math.max(0, steps.length - 1)}`}
+                    </span>
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 ml-auto">
-                <span
-                  className={`font-mono text-[11px] font-medium ${
-                    activeHeroStep?.status === 'accepted'
-                      ? 'text-emerald-400'
-                      : activeHeroStep?.status === 'rejected'
-                      ? 'text-rose-400'
-                      : 'text-slate-400'
-                  }`}
-                >
-                  {activeHeroStep?.status === 'accepted'
-                    ? 'Accepted'
-                    : activeHeroStep?.status === 'rejected'
-                    ? 'Rejected'
-                    : `Step ${safeHeroIdx}/${Math.max(0, heroSteps.length - 1)}`}
-                </span>
-                <Link
-                  to="/simulator?demo=hero"
-                  className="text-xs font-semibold text-teal-400 hover:text-teal-300 inline-flex items-center gap-1"
-                >
-                  <span>Open in Studio</span>
-                  <AppIcon icon={ArrowRight02Icon} size={13} />
-                </Link>
-              </div>
+              <button
+                type="button"
+                onClick={handleOpenInStudio}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline ml-auto"
+              >
+                <span>Open in Full Studio</span>
+                <AppIcon icon={ArrowRight02Icon} size={14} />
+              </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4-COLUMN ARCHITECTURAL FEATURE STRIP */}
-      <section className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0D121C]">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800/80">
-          {CORE_PILLARS.map((item) => (
-            <div key={item.code} className="p-7 lg:p-8 flex flex-col justify-between">
+      {/* ASYMMETRIC BENTO ARCHITECTURE SHOWCASE */}
+      <section className="py-16 lg:py-24 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-12">
+            <span className="font-mono text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
+              Engineered for Formal Languages
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-2">
+              Every formal tool in one fast, pure-TypeScript engine.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Wide Bento Card 1 */}
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-7 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="font-mono text-[11px] font-semibold tracking-widest text-teal-700 dark:text-teal-400">
-                    {item.code}
-                  </span>
-                  <AppIcon icon={item.icon} size={17} className="text-slate-400 dark:text-slate-500" />
+                <div className="inline-flex items-center gap-2 text-teal-700 dark:text-teal-400 font-mono text-xs font-semibold mb-3">
+                  <AppIcon icon={CodeIcon} size={15} />
+                  <span>ZERO-WASM COMPILER PIPELINE</span>
                 </div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white mb-2">
-                  {item.title}
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {item.body}
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                  Handles massive regular expressions in milliseconds
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+                  From compact classroom expressions to 25-state and 33-state textbook DFAs, our
+                  indexed subset construction and partition-refinement minimizer compile accurately
+                  with zero external CDN failures.
                 </p>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* LIVE REGEX COMPILER PREVIEW BAND */}
-      <section className="py-16 lg:py-20 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-6 sm:p-9 shadow-xs grid lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-teal-700 dark:text-teal-400 uppercase tracking-wider">
-                <AppIcon icon={SparklesIcon} size={14} />
-                <span>Instant Regex Compiler</span>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                {['Regex AST', 'Thompson ε-NFA', 'Direct NFA', 'Subset DFA', 'Hopcroft Min'].map(
+                  (stage, idx, arr) => (
+                    <React.Fragment key={stage}>
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        {stage}
+                      </span>
+                      {idx < arr.length - 1 && (
+                        <AppIcon icon={ArrowRight02Icon} size={13} className="text-teal-600" />
+                      )}
+                    </React.Fragment>
+                  )
+                )}
               </div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Type a regular expression. Get a minimal DFA immediately.
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-                Supports formal union (<code className="font-mono">+</code> or <code className="font-mono">|</code>),
-                Kleene star (<code className="font-mono">*</code>), optional (<code className="font-mono">?</code>),
-                grouping, and empty string (<code className="font-mono">ε</code> / <code className="font-mono">$</code>).
-                Inspect every generated state on the interactive canvas.
-              </p>
+            </div>
 
-              <div className="flex flex-wrap gap-2 pt-1">
-                {['(a+b)*aba', '(0+1)*01', '(aa+bb)(a+b)*', 'a?b*a'].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setQuickRegex(preset)}
-                    className={`px-3 py-1 rounded-lg font-mono text-xs border transition-colors ${
-                      quickRegex === preset
-                        ? 'bg-teal-50 dark:bg-teal-950/70 border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+            {/* Dark Bento Card 2 */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#121622] text-white p-7 flex flex-col justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 text-rose-400 font-mono text-xs font-semibold mb-3">
+                  <AppIcon icon={Layers01Icon} size={15} />
+                  <span>PUSHDOWN AUTOMATA</span>
+                </div>
+                <h3 className="text-xl font-bold mb-2">Live stack frame tracing</h3>
+                <p className="text-sm text-slate-400 leading-relaxed mb-5">
+                  Write <code className="font-mono text-teal-300">a, ε → A</code> push/pop
+                  transitions and inspect your LIFO stack grow and unwind step by step.
+                </p>
+              </div>
+              <div className="flex items-end gap-2 font-mono text-xs">
+                {['$', 'A', 'A', 'A'].map((frame, i) => (
+                  <div
+                    key={i}
+                    className={`flex-1 py-2 text-center rounded-lg border ${
+                      i === 3
+                        ? 'bg-teal-500/20 border-teal-400 text-teal-300 font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-300'
                     }`}
                   >
-                    {preset}
-                  </button>
+                    {frame}
+                  </div>
                 ))}
               </div>
             </div>
 
-            <div className="lg:col-span-5 space-y-3">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Try an expression
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={quickRegex}
-                  onChange={(e) => setQuickRegex(e.target.value)}
-                  placeholder="(a+b)*aba"
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
-                />
-                <button
-                  type="button"
-                  onClick={handleOpenQuickRegex}
-                  disabled={!quickPreview}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
-                >
-                  <span>Compile</span>
-                  <AppIcon icon={ArrowRight02Icon} size={15} />
-                </button>
+            {/* Bento Card 3 */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-7 flex flex-col justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 text-teal-700 dark:text-teal-400 font-mono text-xs font-semibold mb-3">
+                  <AppIcon icon={CheckListIcon} size={15} />
+                  <span>BATCH TEST RUNNER</span>
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+                  Validate dozens of strings at once
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-5">
+                  Paste an entire grading rubric, inspect instant Accept/Reject verdicts, and click
+                  Trace on any edge case to step through it visually.
+                </p>
               </div>
+              <div className="space-y-1.5 font-mono text-xs">
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+                  <span>aaaaaaabbaba</span>
+                  <span className="font-bold">ACCEPT</span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">
+                  <span>ababba</span>
+                  <span className="font-bold">REJECT</span>
+                </div>
+              </div>
+            </div>
 
-              {quickPreview ? (
-                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-medium">
-                    <AppIcon icon={CheckmarkCircle02Icon} size={15} />
-                    Valid expression
-                  </span>
-                  <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                    {quickPreview.states.length} min-DFA states · {quickPreview.transitions.length} edges
-                  </span>
+            {/* Bento Card 4 */}
+            <div className="lg:col-span-7 rounded-2xl border border-teal-800/40 bg-gradient-to-br from-teal-900 via-[#0F2A2E] to-[#111622] text-white p-7 flex flex-col justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 text-teal-300 font-mono text-xs font-semibold mb-3">
+                  <AppIcon icon={ArrowDataTransferHorizontalIcon} size={15} />
+                  <span>SPATIAL WORKBENCH &amp; EXPORTS</span>
                 </div>
-              ) : (
-                <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
-                  {quickValidation.error}
-                </div>
-              )}
+                <h3 className="text-xl font-bold mb-2">
+                  Contextual controls, ⌘K palette, and crisp diagram exports
+                </h3>
+                <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                  Double-click to add states, Shift-drag curved transitions, convert NFA→DFA or
+                  minimize in one click, and export publication-ready 2× PNG, SVG, or JSON files.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                  <AppIcon icon={Download04Icon} size={14} /> 2× PNG &amp; SVG
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                  Shareable URLs
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                  Multi-tab Local Workspace
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* CURATED WORKED EXAMPLES */}
-      <section id="examples" className="py-16 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* CURATED EXAMPLES */}
+      <section id="examples" className="py-16 lg:py-24 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
               <span className="font-mono text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
-                Worked Examples
+                Canonical Library
               </span>
               <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-                Six canonical machines, one click away.
+                Start from a verified machine
               </h2>
             </div>
             <Link
@@ -434,12 +548,12 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {EXAMPLE_MACHINES.map((machine) => (
               <Link
                 key={machine.id}
                 to={`/simulator?example=${machine.id}`}
-                className="group flex flex-col justify-between p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-md transition-all"
+                className="group flex flex-col justify-between p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-teal-500 dark:hover:border-teal-500 hover:shadow-md transition-all"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
@@ -452,22 +566,21 @@ export default function Home() {
                       {machine.states.length} states · {machine.transitions.length} edges
                     </span>
                   </div>
-
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors mb-2">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors mb-1.5">
                     {machine.name}
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     {machine.description}
                   </p>
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                   <span className="font-mono text-slate-500 dark:text-slate-400">
-                    Input: <span className="text-slate-800 dark:text-slate-200">{machine.defaultInput}</span>
+                    Tape: <span className="text-slate-800 dark:text-slate-200">{machine.defaultInput}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform">
-                    <span>Inspect</span>
-                    <AppIcon icon={ArrowRight02Icon} size={14} />
+                  <span className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-400">
+                    <span>Launch</span>
+                    <AppIcon icon={ArrowRight02Icon} size={13} />
                   </span>
                 </div>
               </Link>
@@ -476,36 +589,67 @@ export default function Home() {
         </div>
       </section>
 
-      {/* BOTTOM CALLOUT */}
-      <section className="pb-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl bg-[#111520] text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 border border-slate-800">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-2 text-teal-400 font-mono text-xs uppercase tracking-widest mb-3">
-                <AppIcon icon={CheckListIcon} size={15} />
-                <span>Ready for class, labs & self-study</span>
+      {/* PRICING & APP STORE UPGRADE SECTION */}
+      <section className="py-16 lg:py-24">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-[#111622] text-white border border-slate-800 p-8 sm:p-12 grid lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/30 font-mono text-[11px] font-semibold text-teal-300">
+                <AppIcon icon={CrownIcon} size={13} />
+                <span>FREE ON WEB · $10 PRO VIA APP STORE</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-3">
-                Design, verify, and export your next automaton in seconds.
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Start free on the web. Upgrade once on the App Store.
               </h2>
-              <p className="text-sm sm:text-base text-slate-400">
-                No installation, no paywall, and your machines stay right in your browser.
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+                Create your free Statecraft account in your browser. When you want Pro cloud sync,
+                unlimited workspaces, and native iOS/macOS offline tools, download Statecraft on
+                the Apple App Store and unlock Pro for a one-time <strong>$10 USD</strong> In-App
+                Purchase.
               </p>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal(account ? 'upgrade' : 'signup')}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-sm font-bold transition-colors"
+                >
+                  <AppIcon icon={AppleIcon} size={16} />
+                  <span>Upgrade via App Store ($10)</span>
+                </button>
+                <Link
+                  to="/pricing"
+                  className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-200 text-sm font-semibold transition-colors"
+                >
+                  <span>Compare Free vs Pro</span>
+                  <AppIcon icon={ArrowRight02Icon} size={14} />
+                </Link>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/simulator"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold text-sm transition-colors"
-              >
-                <span>Launch Studio</span>
-                <AppIcon icon={ArrowRight02Icon} size={16} />
-              </Link>
-              <Link
-                to="/learn"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-200 font-semibold text-sm transition-colors"
-              >
-                <span>Read Study Modules</span>
-              </Link>
+
+            <div className="lg:col-span-5 rounded-2xl bg-slate-900/90 border border-slate-800 p-6 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                  <div className="text-sm font-bold text-white">Statecraft Pro</div>
+                  <div className="text-xs text-slate-400">One-time Apple App Store IAP</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-extrabold text-teal-400">$10</div>
+                  <div className="font-mono text-[10px] text-slate-400">USD · LIFETIME</div>
+                </div>
+              </div>
+              <ul className="space-y-2.5 text-xs text-slate-300">
+                {[
+                  'Sync web account & native iOS/macOS app',
+                  'Unlimited saved automata workspaces',
+                  'High-DPI 4× PNG, SVG & batch suite exports',
+                  'No monthly subscription — pay once in App Store',
+                ].map((line) => (
+                  <li key={line} className="flex items-center gap-2">
+                    <AppIcon icon={CheckmarkCircle02Icon} size={15} className="text-teal-400" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>

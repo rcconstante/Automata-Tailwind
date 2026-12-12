@@ -395,43 +395,123 @@ export function getAlphabet(machine: AutomatonMachine): string[] {
 }
 
 /**
- * Convert eNFA -> NFA by eliminating epsilon transitions.
+ * Convert eNFA -> NFA by eliminating epsilon transitions and pruning unreachable states.
  */
 export function convertEnfaToNfa(machine: AutomatonMachine): AutomatonMachine {
   const alphabet = getAlphabet(machine);
-  const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
-  const newStates: StateNode[] = machine.states.map((s) => {
-    const closure = computeEpsilonClosure([s.id], machine.transitions).states;
-    const reachesAccept = closure.some((cid) => acceptSet.has(cid));
-    return { ...s, isAccept: s.isAccept || reachesAccept };
-  });
+  const initial = machine.states.find((s) => s.isInitial) ?? machine.states[0];
+  if (!initial) return machine;
 
-  const edgeMap = new Map<string, Set<string>>();
-
-  for (const s of machine.states) {
-    const closure = computeEpsilonClosure([s.id], machine.transitions).states;
-    for (const sym of alphabet) {
-      const moveTargets = new Set<string>();
-      for (const cid of closure) {
-        for (const t of machine.transitions) {
-          if (t.from === cid && t.symbols.includes(sym)) {
-            moveTargets.add(t.to);
-          }
+  // Pre-index epsilon and symbol transitions
+  const epsAdj = new Map<string, string[]>();
+  const symAdj = new Map<string, Map<string, string[]>>();
+  for (const t of machine.transitions) {
+    for (const sym of t.symbols) {
+      if (isEpsilonSymbol(sym)) {
+        let list = epsAdj.get(t.from);
+        if (!list) {
+          list = [];
+          epsAdj.set(t.from, list);
         }
-      }
-      const finalTargets = computeEpsilonClosure(Array.from(moveTargets), machine.transitions).states;
-      for (const target of finalTargets) {
-        const key = `${s.id}=>${target}`;
-        if (!edgeMap.has(key)) edgeMap.set(key, new Set());
-        edgeMap.get(key)!.add(sym);
+        list.push(t.to);
+      } else {
+        let bySym = symAdj.get(t.from);
+        if (!bySym) {
+          bySym = new Map();
+          symAdj.set(t.from, bySym);
+        }
+        let list = bySym.get(sym);
+        if (!list) {
+          list = [];
+          bySym.set(sym, list);
+        }
+        list.push(t.to);
       }
     }
   }
 
+  const closureCache = new Map<string, string[]>();
+  const getClosure = (sid: string): string[] => {
+    const cached = closureCache.get(sid);
+    if (cached) return cached;
+    const visited = new Set<string>([sid]);
+    const q = [sid];
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      const nexts = epsAdj.get(cur);
+      if (nexts) {
+        for (const n of nexts) {
+          if (!visited.has(n)) {
+            visited.add(n);
+            q.push(n);
+          }
+        }
+      }
+    }
+    const res = Array.from(visited);
+    closureCache.set(sid, res);
+    return res;
+  };
+
+  // Classic direct ε-elimination: a state only needs outgoing symbol edges from its ε-closure
+  // to immediate symbol targets (not expanding trailing ε-closures onto every redundant state),
+  // and any state whose ε-closure reaches an accept state becomes accepting.
+  const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
+  const reachable = new Set<string>([initial.id]);
+  const bfs = [initial.id];
+  const edgeMap = new Map<string, Set<string>>();
+
+  while (bfs.length > 0) {
+    const sid = bfs.shift()!;
+    const closure = getClosure(sid);
+    for (const sym of alphabet) {
+      const targets = new Set<string>();
+      for (const cid of closure) {
+        const nexts = symAdj.get(cid)?.get(sym);
+        if (nexts) {
+          for (const tgt of nexts) targets.add(tgt);
+        }
+      }
+      for (const target of targets) {
+        const key = `${sid}=>${target}`;
+        let syms = edgeMap.get(key);
+        if (!syms) {
+          syms = new Set();
+          edgeMap.set(key, syms);
+        }
+        syms.add(sym);
+        if (!reachable.has(target)) {
+          reachable.add(target);
+          bfs.push(target);
+        }
+      }
+    }
+  }
+
+  // Relabel reachable states cleanly as q0, q1, ...
+  const orderedIds = [initial.id, ...Array.from(reachable).filter((id) => id !== initial.id)];
+  const oldToNew = new Map<string, string>();
+  const newStates: StateNode[] = orderedIds.map((oldId, idx) => {
+    const newId = `q${idx}`;
+    oldToNew.set(oldId, newId);
+    const closure = getClosure(oldId);
+    return {
+      id: newId,
+      label: newId,
+      x: 0,
+      y: 0,
+      isInitial: oldId === initial.id,
+      isAccept: closure.some((cid) => acceptSet.has(cid)),
+    };
+  });
+
   const newTransitions: TransitionEdge[] = [];
   let idx = 1;
   edgeMap.forEach((syms, key) => {
-    const [from, to] = key.split('=>');
+    const [fromOld, toOld] = key.split('=>');
+    const from = oldToNew.get(fromOld);
+    const to = oldToNew.get(toOld);
+    if (!from || !to) return;
     newTransitions.push({
       id: `t_${idx++}`,
       from,

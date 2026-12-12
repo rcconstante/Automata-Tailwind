@@ -36,7 +36,12 @@ export default function Footer() {
               </li>
               <li>
                 <Link to="/articles" className="hover:text-teal-700 dark:hover:text-teal-400 transition-colors">
-                  Articles & Guides
+                  Articles &amp; Guides
+                </Link>
+              </li>
+              <li>
+                <Link to="/pricing" className="hover:text-teal-700 dark:hover:text-teal-400 transition-colors">
+                  Pricing ($10 Pro)
                 </Link>
               </li>
             </ul>

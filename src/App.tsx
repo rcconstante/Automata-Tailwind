@@ -1,13 +1,17 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { AccountProvider } from './contexts/AccountContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import AccountModal from './components/AccountModal';
+import CookieBanner from './components/CookieBanner';
 import Home from './pages/Home';
 import Simulator from './pages/Simulator';
 import Learn from './pages/Learn';
 import Articles from './pages/Articles';
 import Article from './pages/Article';
+import Pricing from './pages/Pricing';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 
@@ -27,12 +31,15 @@ function AppShell() {
           <Route path="/about" element={<Navigate to="/learn" replace />} />
           <Route path="/articles" element={<Articles />} />
           <Route path="/article/:id" element={<Article />} />
+          <Route path="/pricing" element={<Pricing />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       {!isFullViewportStudio && <Footer />}
+      <AccountModal />
+      <CookieBanner />
     </div>
   );
 }
@@ -40,9 +47,11 @@ function AppShell() {
 export default function App() {
   return (
     <ThemeProvider>
-      <Router>
-        <AppShell />
-      </Router>
+      <AccountProvider>
+        <Router>
+          <AppShell />
+        </Router>
+      </AccountProvider>
     </ThemeProvider>
   );
 }

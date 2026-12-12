@@ -44,6 +44,12 @@ export default function Privacy() {
               <strong>Appearance preference</strong> (<code>statecraft-theme</code>): whether you
               prefer the light or dark canvas theme.
             </li>
+            <li>
+              <strong>Cookie consent &amp; optional web account</strong> (
+              <code>statecraft-cookie-consent-v1</code>, <code>statecraft-account-v1</code>): your
+              cookie preference and optional web account session used to link Pro upgrades from the
+              Apple App Store.
+            </li>
           </ul>
           <p>
             This data never leaves your browser unless you explicitly click <strong>Share</strong>{' '}

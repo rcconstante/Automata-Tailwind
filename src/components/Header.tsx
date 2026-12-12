@@ -1,18 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight02Icon, Cancel01Icon, Menu01Icon } from '@hugeicons/core-free-icons';
+import {
+  ArrowRight02Icon,
+  Cancel01Icon,
+  Menu01Icon,
+  UserCircleIcon,
+} from '@hugeicons/core-free-icons';
 import { BrandLogo } from './BrandLogo';
 import { AppIcon } from './AppIcon';
 import ThemeToggle from './ThemeToggle';
+import { useAccount } from '../contexts/AccountContext';
 
 const NAV_LINKS = [
   { name: 'Simulator', path: '/simulator' },
   { name: 'Learn', path: '/learn' },
   { name: 'Articles', path: '/articles' },
+  { name: 'Pricing', path: '/pricing' },
 ];
 
 export default function Header() {
   const location = useLocation();
+  const { account, openAuthModal } = useAccount();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -45,8 +53,16 @@ export default function Header() {
           })}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2.5">
+        <div className="hidden md:flex items-center gap-2">
           <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => openAuthModal(account ? 'upgrade' : 'signin')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <AppIcon icon={UserCircleIcon} size={17} />
+            <span>{account ? account.name : 'Account'}</span>
+          </button>
           <Link
             to="/simulator"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 text-white text-sm font-medium transition-colors shadow-sm"
@@ -84,6 +100,16 @@ export default function Header() {
               {link.name}
             </Link>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              openAuthModal(account ? 'upgrade' : 'signup');
+            }}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            {account ? `Account (${account.name})` : 'Sign in / Create Account'}
+          </button>
           <Link
             to="/simulator"
             className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-teal-600 text-white text-sm font-medium"
