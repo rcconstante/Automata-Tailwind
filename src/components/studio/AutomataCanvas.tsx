@@ -343,7 +343,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
     if (readonly || !onZoomChange || !onPanChange) return;
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.08 : 0.92;
-    const nextZoom = Math.min(2.2, Math.max(0.45, Number((zoom * factor).toFixed(3))));
+    const nextZoom = Math.min(2.2, Math.max(0.2, Number((zoom * factor).toFixed(3))));
     const svg = svgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();

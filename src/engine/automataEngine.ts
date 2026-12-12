@@ -451,17 +451,76 @@ export function convertEnfaToNfa(machine: AutomatonMachine): AutomatonMachine {
 }
 
 /**
- * Convert NFA / eNFA -> DFA using Subset Construction.
+ * Convert NFA / eNFA -> DFA using Subset Construction (indexed for fast compilation of large regexes).
  */
 export function convertNfaToDfa(machine: AutomatonMachine): AutomatonMachine {
   const alphabet = getAlphabet(machine);
   const initial = machine.states.find((s) => s.isInitial) ?? machine.states[0];
   if (!initial) return machine;
 
-  const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
-  const startClosure = computeEpsilonClosure([initial.id], machine.transitions).states.sort();
+  // Pre-index epsilon and symbol transitions for O(1) lookup
+  const epsAdj = new Map<string, string[]>();
+  const symAdj = new Map<string, Map<string, string[]>>();
+  for (const t of machine.transitions) {
+    for (const sym of t.symbols) {
+      if (isEpsilonSymbol(sym)) {
+        let list = epsAdj.get(t.from);
+        if (!list) {
+          list = [];
+          epsAdj.set(t.from, list);
+        }
+        list.push(t.to);
+      } else {
+        let bySym = symAdj.get(t.from);
+        if (!bySym) {
+          bySym = new Map();
+          symAdj.set(t.from, bySym);
+        }
+        let list = bySym.get(sym);
+        if (!list) {
+          list = [];
+          bySym.set(sym, list);
+        }
+        list.push(t.to);
+      }
+    }
+  }
 
-  const keyOf = (ids: string[]) => ids.slice().sort().join(',');
+  const closureCache = new Map<string, string[]>();
+  const singleClosure = (sid: string): string[] => {
+    const cached = closureCache.get(sid);
+    if (cached) return cached;
+    const visited = new Set<string>([sid]);
+    const q = [sid];
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      const nexts = epsAdj.get(cur);
+      if (nexts) {
+        for (const n of nexts) {
+          if (!visited.has(n)) {
+            visited.add(n);
+            q.push(n);
+          }
+        }
+      }
+    }
+    const res = Array.from(visited);
+    closureCache.set(sid, res);
+    return res;
+  };
+
+  const setClosure = (ids: Iterable<string>): string[] => {
+    const out = new Set<string>();
+    for (const id of ids) {
+      for (const c of singleClosure(id)) out.add(c);
+    }
+    return Array.from(out).sort();
+  };
+
+  const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
+  const startClosure = setClosure([initial.id]);
+
+  const keyOf = (ids: string[]) => ids.join(',');
   const subsetToId = new Map<string, string>();
   const dfaStates: StateNode[] = [];
   const dfaEdgeMap = new Map<string, Set<string>>();
@@ -478,29 +537,33 @@ export function convertNfaToDfa(machine: AutomatonMachine): AutomatonMachine {
   });
 
   const queue: string[][] = [startClosure];
+  let qHead = 0;
   let stateCounter = 1;
-  const MAX_STATES = 32;
+  const MAX_STATES = 4096;
 
-  while (queue.length > 0 && dfaStates.length < MAX_STATES) {
-    const currentSet = queue.shift()!;
-    const fromKey = keyOf(currentSet);
-    const fromId = subsetToId.get(fromKey)!;
+  while (qHead < queue.length) {
+    const currentSet = queue[qHead++];
+    const fromId = subsetToId.get(keyOf(currentSet))!;
 
     for (const sym of alphabet) {
       const moveSet = new Set<string>();
       for (const sid of currentSet) {
-        for (const t of machine.transitions) {
-          if (t.from === sid && t.symbols.includes(sym)) {
-            moveSet.add(t.to);
-          }
+        const targets = symAdj.get(sid)?.get(sym);
+        if (targets) {
+          for (const tgt of targets) moveSet.add(tgt);
         }
       }
       if (moveSet.size === 0) continue;
 
-      const nextSet = computeEpsilonClosure(Array.from(moveSet), machine.transitions).states.sort();
+      const nextSet = setClosure(moveSet);
       const nextKey = keyOf(nextSet);
 
       if (!subsetToId.has(nextKey)) {
+        if (dfaStates.length >= MAX_STATES) {
+          throw new Error(
+            `Determinization exceeded ${MAX_STATES} states. Try compiling as NFA or ε-NFA, or simplify the expression.`
+          );
+        }
         const newId = `q${stateCounter++}`;
         subsetToId.set(nextKey, newId);
         dfaStates.push({
@@ -516,8 +579,12 @@ export function convertNfaToDfa(machine: AutomatonMachine): AutomatonMachine {
 
       const toId = subsetToId.get(nextKey)!;
       const edgeKey = `${fromId}=>${toId}`;
-      if (!dfaEdgeMap.has(edgeKey)) dfaEdgeMap.set(edgeKey, new Set());
-      dfaEdgeMap.get(edgeKey)!.add(sym);
+      let syms = dfaEdgeMap.get(edgeKey);
+      if (!syms) {
+        syms = new Set();
+        dfaEdgeMap.set(edgeKey, syms);
+      }
+      syms.add(sym);
     }
   }
 
@@ -708,8 +775,8 @@ export function autoLayoutMachine(machine: AutomatonMachine): AutomatonMachine {
   }
 
   const sortedLevels = Array.from(layers.keys()).sort((a, b) => a - b);
-  const colSpacing = sortedLevels.length > 5 ? 165 : 195;
-  const rowSpacing = 155;
+  const colSpacing = sortedLevels.length > 10 ? 150 : sortedLevels.length > 5 ? 165 : 195;
+  const rowSpacing = machine.states.length > 14 ? 135 : 155;
   const totalWidth = Math.max(0, sortedLevels.length - 1) * colSpacing;
   const startX = 480 - totalWidth / 2;
   const centerY = 300;
@@ -735,4 +802,42 @@ export function autoLayoutMachine(machine: AutomatonMachine): AutomatonMachine {
       return pos ? { ...s, x: pos.x, y: pos.y } : s;
     }),
   };
+}
+
+/**
+ * Find a shortest accepted string for a finite automaton via BFS.
+ */
+export function findShortestAcceptedString(machine: AutomatonMachine): string | null {
+  if (machine.type === 'PDA') return null;
+  const initial = machine.states.find((s) => s.isInitial);
+  if (!initial) return null;
+
+  const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
+  const visited = new Set<string>([initial.id]);
+  const queue: { id: string; word: string }[] = [{ id: initial.id, word: '' }];
+
+  // Prefer a non-empty accepted string if available, falling back to empty string
+  let emptyAccepted = acceptSet.has(initial.id);
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (cur.word.length > 0 && acceptSet.has(cur.id)) {
+      return cur.word;
+    }
+    if (cur.word.length >= 40) continue;
+
+    for (const t of machine.transitions) {
+      if (t.from !== cur.id) continue;
+      for (const sym of t.symbols) {
+        const nextWord = isEpsilonSymbol(sym) ? cur.word : cur.word + sym;
+        const visitKey = `${t.to}|${nextWord.length === 0 ? '0' : '1'}`;
+        if (!visited.has(visitKey)) {
+          visited.add(visitKey);
+          queue.push({ id: t.to, word: nextWord });
+        }
+      }
+    }
+  }
+
+  return emptyAccepted ? '' : null;
 }

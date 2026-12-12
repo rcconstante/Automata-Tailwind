@@ -83,38 +83,54 @@ export const TapeBar: React.FC<TapeBarProps> = ({
             <span className="px-2.5 py-1 rounded-md border border-dashed border-slate-700 font-mono text-xs text-slate-400">
               ε (empty)
             </span>
-          ) : (
-            chars.slice(0, 18).map((ch, idx) => {
-              const isHead = currentStepIndex > 0 && idx === currentStepIndex - 1;
-              const isConsumed = idx < currentStepIndex - 1;
-              const isRejectedHead = isHead && status === 'rejected';
-              const isAcceptedHead = isHead && status === 'accepted';
+          ) : (() => {
+            const WINDOW = 16;
+            const headIdx = Math.max(0, currentStepIndex - 1);
+            const start =
+              chars.length <= WINDOW
+                ? 0
+                : Math.min(Math.max(0, headIdx - Math.floor(WINDOW / 2)), chars.length - WINDOW);
+            const end = Math.min(chars.length, start + WINDOW);
+            const visible = chars.slice(start, end);
+            return (
+              <>
+                {start > 0 && (
+                  <span className="font-mono text-[10px] text-slate-500 px-0.5">…</span>
+                )}
+                {visible.map((ch, offset) => {
+                  const idx = start + offset;
+                  const isHead = currentStepIndex > 0 && idx === currentStepIndex - 1;
+                  const isConsumed = idx < currentStepIndex - 1;
+                  const isRejectedHead = isHead && status === 'rejected';
+                  const isAcceptedHead = isHead && status === 'accepted';
 
-              return (
-                <span
-                  key={`${idx}-${ch}`}
-                  className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-mono text-xs font-medium border transition-all ${
-                    isRejectedHead
-                      ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.5)] scale-105'
-                      : isAcceptedHead
-                      ? 'bg-emerald-500 text-white border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.5)] scale-105'
-                      : isHead
-                      ? 'bg-teal-500 text-white border-teal-400 shadow-[0_0_12px_rgba(20,184,166,0.5)] scale-105'
-                      : isConsumed
-                      ? 'bg-slate-800/40 text-slate-500 border-slate-800'
-                      : 'bg-slate-800/90 text-slate-100 border-slate-700/80'
-                  }`}
-                >
-                  {ch}
-                </span>
-              );
-            })
-          )}
-          {chars.length > 18 && (
-            <span className="font-mono text-[11px] text-slate-400 px-1">
-              +{chars.length - 18}
-            </span>
-          )}
+                  return (
+                    <span
+                      key={`${idx}-${ch}`}
+                      className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-mono text-xs font-medium border transition-all ${
+                        isRejectedHead
+                          ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.5)] scale-105'
+                          : isAcceptedHead
+                          ? 'bg-emerald-500 text-white border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.5)] scale-105'
+                          : isHead
+                          ? 'bg-teal-500 text-white border-teal-400 shadow-[0_0_12px_rgba(20,184,166,0.5)] scale-105'
+                          : isConsumed
+                          ? 'bg-slate-800/40 text-slate-500 border-slate-800'
+                          : 'bg-slate-800/90 text-slate-100 border-slate-700/80'
+                      }`}
+                    >
+                      {ch}
+                    </span>
+                  );
+                })}
+                {end < chars.length && (
+                  <span className="font-mono text-[10px] text-slate-400 px-0.5">
+                    +{chars.length - end}
+                  </span>
+                )}
+              </>
+            );
+          })()}
           <AppIcon icon={PencilEdit01Icon} size={13} className="text-slate-500 group-hover:text-teal-400 ml-1 transition-colors" />
         </button>
       )}

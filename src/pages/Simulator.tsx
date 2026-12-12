@@ -225,7 +225,7 @@ export default function Simulator() {
       const availW = Math.max(320, rect.width - 140);
       const availH = Math.max(260, rect.height - 210);
 
-      const nextZoom = Math.min(1.25, Math.max(0.55, Math.min(availW / contentW, availH / contentH)));
+      const nextZoom = Math.min(1.25, Math.max(0.22, Math.min(availW / contentW, availH / contentH)));
       const centerX = (minX + maxX) / 2;
       const centerY = (minY + maxY) / 2;
 
@@ -535,15 +535,19 @@ export default function Simulator() {
       showToast('Finite automaton conversions apply to DFA, NFA, and ε-NFA.');
       return;
     }
-    if (action === 'enfa-to-nfa') {
-      const res = convertEnfaToNfa(activeMachine);
-      openMachineInNewTab(res, 'Eliminated ε-transitions → NFA.');
-    } else if (action === 'nfa-to-dfa') {
-      const res = convertNfaToDfa(activeMachine);
-      openMachineInNewTab(res, 'Converted to equivalent DFA via subset construction.');
-    } else if (action === 'minimize') {
-      const res = minimizeDfa(activeMachine);
-      openMachineInNewTab(res, `Minimized DFA to ${res.states.length} states.`);
+    try {
+      if (action === 'enfa-to-nfa') {
+        const res = convertEnfaToNfa(activeMachine);
+        openMachineInNewTab(res, 'Eliminated ε-transitions → NFA.');
+      } else if (action === 'nfa-to-dfa') {
+        const res = convertNfaToDfa(activeMachine);
+        openMachineInNewTab(res, 'Converted to equivalent DFA via subset construction.');
+      } else if (action === 'minimize') {
+        const res = minimizeDfa(activeMachine);
+        openMachineInNewTab(res, `Minimized DFA to ${res.states.length} states.`);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Conversion failed.');
     }
   };
 
@@ -817,7 +821,7 @@ export default function Simulator() {
           {/* Zoom Controls */}
           <div className="hidden sm:flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_6px_24px_rgba(15,23,42,0.06)] p-1">
             <button
-              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.12).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.12).toFixed(2))))}
               className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               title="Zoom out"
             >

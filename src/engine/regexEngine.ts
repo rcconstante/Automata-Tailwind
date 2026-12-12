@@ -3,6 +3,7 @@ import {
   autoLayoutMachine,
   convertEnfaToNfa,
   convertNfaToDfa,
+  findShortestAcceptedString,
   minimizeDfa,
 } from './automataEngine';
 import { AutomatonMachine, StateNode, TransitionEdge } from './types';
@@ -247,12 +248,16 @@ export function compileRegexToMachine(
   };
 
   if (targetType === 'eNFA') {
-    return autoLayoutMachine(baseEnfa);
+    const laidOut = autoLayoutMachine(baseEnfa);
+    const sample = findShortestAcceptedString(laidOut);
+    return { ...laidOut, defaultInput: sample ?? sampleInput };
   }
   if (targetType === 'NFA') {
     const nfa = convertEnfaToNfa(baseEnfa);
-    return { ...nfa, name: customName || `Regex: ${regex}`, regex };
+    const sample = findShortestAcceptedString(nfa);
+    return { ...nfa, name: customName || `Regex: ${regex}`, regex, defaultInput: sample ?? sampleInput };
   }
   const dfa = minimizeDfa(convertNfaToDfa(baseEnfa));
-  return { ...dfa, name: customName || `Regex: ${regex}`, regex };
+  const sample = findShortestAcceptedString(dfa);
+  return { ...dfa, name: customName || `Regex: ${regex}`, regex, defaultInput: sample ?? sampleInput };
 }
