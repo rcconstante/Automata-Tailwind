@@ -1,53 +1,141 @@
-# Automata Visualizator
+<p align="center">
+  <img src="public/logo.png" alt="Statecraft Logo" width="88" />
+</p>
 
-## Overview
-Automata Visualizator is a web application built with React, Vite, Graphviz, and Tailwind CSS. It allows users to input strings and validate them using different automata types, including:
-- Deterministic Finite Automaton (DFA)
-- Pushdown Automaton (PDA)
-- Context-Free Grammar (CFG)
+<h1 align="center">Statecraft</h1>
 
-## Features
-- **String Validation**: Users can input a string and check if it is accepted by the selected automaton.
-- **Graph Visualization**: Automata structures are dynamically visualized using Graphviz.
-- **Interactive UI**: Built with Tailwind CSS for a responsive and modern design.
-- **Fast and Lightweight**: Uses Vite for optimized development and build performance.
+<p align="center">
+  <strong>Craft formal machines. Trace every state.</strong><br />
+  An interactive, local-first visual studio for designing, converting, compiling, and stepping through finite automata and pushdown automata.
+</p>
 
-## Installation
+<p align="center">
+  <img src="https://img.shields.io/badge/React-18-0f766e?style=flat-square" alt="React 18" />
+  <img src="https://img.shields.io/badge/TypeScript-5.5-0f766e?style=flat-square" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-0f766e?style=flat-square" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Icons-Hugeicons-0f766e?style=flat-square" alt="Hugeicons" />
+  <img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="MIT License" />
+</p>
 
-1. Clone the repository:
-   ```sh
-   git clone https://github.com/fame2332/Automata-Tailwind.git
-   ```
-2. Navigate to the project directory:
-   ```sh
-   cd Automata-Tailwind
-   ```
-3. Install dependencies:
-   ```sh
-   npm install
-   ```
-4. Start the development server:
-   ```sh
-   npm run dev
-   ```
+---
 
-## Build
-To create a production build, run:
-```sh
-npm run build
+## Screenshots
+
+### Interactive Automata Studio
+Full-viewport blueprint canvas with floating tape execution controls, contextual state/edge inspectors, and a spatial bottom dock.
+
+![Statecraft Automata Studio](docs/screenshot-studio.png)
+
+### Landing Page & Live Hero Sandbox
+Playable automaton right on the landing page with interactive bit toggling, instant regex compiler preview, and curated worked examples.
+
+![Statecraft Landing Page](docs/screenshot-landing.png)
+
+### Pushdown Automaton (PDA) with Live Stack Tracing
+Automatic stack frame visualization tracking pushes, pops, and the bottom sentinel (`$`) symbol by symbol.
+
+![Statecraft PDA Mode](docs/screenshot-pda.png)
+
+---
+
+## Core Features
+
+- **Direct Blueprint Canvas Authoring**
+  - Double-click anywhere (or press `S`) to place states; drag smoothly with snap-to-grid alignment, pan, zoom, and fit-to-screen.
+  - Shift-drag between states (or toggle `Edge` / `E`) to draw directed curved transitions and clean self-loops.
+  - Contextual inspectors open directly beside the selected state or transition—no permanent sidebars obscuring your graph.
+- **Live Symbol-by-Symbol Tape Execution**
+  - Interactive dark tape control bar with editable symbol cells, Play/Pause (`Space`), Step Forward (`→`), Step Back (`←`), and Reset (`R`).
+  - Supports deterministic stepping (**DFA**), parallel active state sets & ε-closure (**NFA / ε-NFA**), and bounded configuration search with a live stack panel (**PDA**).
+- **Pure TypeScript Regex-to-Automaton Compiler**
+  - Compiles regular expressions (supporting `+`/`|`, concatenation, `*`, `?`, `( )`, and `ε`/`$`) via Thompson's construction into an editable **ε-NFA**, **NFA**, or **Minimized DFA** with automatic layered graph layout.
+- **Formal Conversions & Batch Testing**
+  - One-click **ε-NFA → NFA**, **NFA → DFA** (subset construction), **DFA Minimization** (partition refinement), and **Auto-Layout**.
+  - Built-in **Batch Test Suite** to evaluate multiple strings simultaneously and one-click trace any test case on the tape.
+- **Local-First Workspace, Exports & Sharing**
+  - Multi-tab workspace persisted automatically in `localStorage`.
+  - Export diagrams as **2× PNG**, **SVG**, or **JSON**, import saved JSON machines, or copy a shareable URL link.
+  - Command Palette (`⌘K` / `Ctrl+K`) for instant keyboard access to every action.
+- **Study Modules, Articles & Legal Pages**
+  - Built-in learning modules (`/learn`), visual field notes (`/articles`), Terms of Service (`/terms`), and Privacy Policy (`/privacy`).
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Double-click` or `S` | Place a new state |
+| `Shift + Drag` or `E` | Draw a transition edge |
+| `Space` | Play / Pause simulation |
+| `→` / `←` | Step forward / backward |
+| `R` | Reset tape to step 0 |
+| `Delete` / `Backspace` | Delete selected state or transition |
+| `⌘K` / `Ctrl+K` | Open Command Palette |
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Node.js 18+ and npm
+
+### Local Development
+
+```bash
+git clone https://github.com/rcconstante/Automata-Tailwind.git
+cd Automata-Tailwind
+npm install
+npm run dev
 ```
 
-## Technologies Used
-- **React** - Frontend library for UI components.
-- **Vite** - Fast build tool and development server.
-- **Graphviz** - Automata visualization.
-- **Tailwind CSS** - Utility-first CSS framework for styling.
+### Production Build
+
+```bash
+npm run build
+npm run preview
+```
+
+---
+
+## Project Structure
+
+```text
+├── docs/                     # README screenshots
+├── public/                   # Brand logo, SVG favicon, Netlify redirects
+└── src/
+    ├── components/
+    │   ├── studio/           # AutomataCanvas, TapeBar, StudioModals, edge geometry
+    │   ├── AppIcon.tsx       # Hugeicons wrapper
+    │   ├── BrandLogo.tsx     # Statecraft vector brand mark
+    │   ├── Header.tsx        # Top navigation bar
+    │   └── Footer.tsx        # Minimalist footer with legal links
+    ├── engine/
+    │   ├── types.ts          # Core automaton & simulation types
+    │   ├── automataEngine.ts # DFA/NFA/eNFA/PDA simulation, conversions, minimization, auto-layout
+    │   ├── regexEngine.ts    # Recursive-descent regex parser & Thompson compiler
+    │   └── examples.ts       # Curated worked examples
+    └── pages/
+        ├── Home.tsx          # Landing page with live interactive hero sandbox
+        ├── Simulator.tsx     # Full-viewport Automata Studio
+        ├── Learn.tsx         # Study curriculum modules
+        ├── Articles.tsx      # Articles index
+        ├── Article.tsx       # Article reader
+        ├── Terms.tsx         # Terms of Service
+        └── Privacy.tsx       # Privacy Policy
+```
+
+---
+
+## Tech Stack
+
+- **React 18** + **TypeScript** + **Vite**
+- **Tailwind CSS** for styling & responsive dark/light themes
+- **Hugeicons** (`@hugeicons/react` & `@hugeicons/core-free-icons`) for iconography
+- **Pure TypeScript Automata & Regex Engine** (zero external Graphviz/CDN runtime dependencies)
+
+---
 
 ## License
-This project is licensed under the MIT License.
 
-## Contributing
-Pull requests are welcome! Feel free to contribute to improve the project.
-
-## Author
-Developed by [Richmond Constante](https://github.com/fame2332).
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.

@@ -1,23 +1,20 @@
 import React from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons';
 import { useTheme } from '../contexts/ThemeContext';
+import { AppIcon } from './AppIcon';
 
 export default function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
 
   return (
     <button
+      type="button"
       onClick={toggleTheme}
-      className="p-2 rounded-lg transition-colors duration-200
-                dark:bg-gray-800 dark:hover:bg-gray-700 
-                bg-gray-100 hover:bg-gray-200"
-      aria-label="Toggle theme"
+      className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+      aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+      title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
     >
-      {theme === 'dark' ? (
-        <Sun className="w-5 h-5 text-yellow-500" />
-      ) : (
-        <Moon className="w-5 h-5 text-gray-600" />
-      )}
+      <AppIcon icon={theme === 'dark' ? Sun03Icon : Moon02Icon} size={18} />
     </button>
   );
 }

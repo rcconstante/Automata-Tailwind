@@ -1,267 +1,200 @@
-import React, { useState } from 'react';
-import { Search, ChevronRight, Calendar, Clock, Tag } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ArrowRight02Icon,
+  Clock01Icon,
+  Search01Icon,
+} from '@hugeicons/core-free-icons';
+import { AppIcon } from '../components/AppIcon';
 
-export const BLOG_POSTS = [
+export interface ArticlePost {
+  id: string;
+  title: string;
+  excerpt: string;
+  date: string;
+  readTime: string;
+  category: 'Theory' | 'Guide' | 'Algorithms';
+  tags: string[];
+  exampleId?: string;
+  content: string;
+}
+
+export const ARTICLES: ArticlePost[] = [
   {
-    id: 1,
-    title: "Understanding Automata Theory",
-    excerpt: "Dive deep into the fundamentals of automata theory and its practical applications in computer science. Learn about the core concepts that drive computational theory.",
-    image: "https://i.ibb.co/fzF8dchB/automatatheory.png",
-    date: "March 23, 2025",
-    readTime: "1 min read",
-    category: "Theory",
-    tags: ["Automata", "Computer Science", "Theory"],
-    author: "Richmond Constante",
-    authorRole: "Computer Science Student",
-    authorImage: "https://i.ibb.co/fWC8GYX/Rich.png",
+    id: 'subset-construction-explained',
+    title: 'How Subset Construction Turns Any NFA into a DFA',
+    excerpt:
+      'A clear geometric intuition for why nondeterministic finite automata add convenience without increasing expressive power.',
+    date: 'October 2026',
+    readTime: '4 min read',
+    category: 'Algorithms',
+    tags: ['NFA', 'DFA', 'Subset Construction'],
+    exampleId: 'ends-with-01',
     content: `
-      <div class="prose">
-        <h2>Introduction to Automata Theory</h2>
-        <p>Automata theory is a fundamental branch of theoretical computer science that deals with abstract machines and their computational capabilities. These abstract machines, or automata, serve as mathematical models for computing devices and help us understand the limits and possibilities of computation.</p>
+      <h2>Why Nondeterminism Feels Like Magic</h2>
+      <p>When designing a machine to recognize binary strings ending in <code>01</code>, a nondeterministic finite automaton (NFA) only needs three states. It simply loops on <code>0, 1</code> at <code>q0</code> and nondeterministically "guesses" when the final <code>01</code> begins.</p>
+      <p>Yet every NFA recognizes the exact same class of regular languages as a deterministic finite automaton (DFA). The bridge between the two is <strong>subset construction</strong>.</p>
 
-        <h2>Core Concepts</h2>
-        <p>The field of automata theory encompasses several key concepts:</p>
-        <ul>
-          <li>Finite automata (DFA and NFA)</li>
-          <li>Regular expressions and regular languages</li>
-          <li>Context-free grammars</li>
-          <li>Pushdown automata</li>
-          <li>Turing machines</li>
-        </ul>
+      <h2>Tracking Sets of Active States</h2>
+      <p>Instead of guessing a single path, a DFA simulates all active NFA paths in parallel by letting each DFA state represent a <em>subset</em> of NFA states:</p>
+      <ul>
+        <li>Start from the ε-closure of the NFA's initial state: this set becomes <code>q0</code> in the DFA.</li>
+        <li>For each symbol in the alphabet, compute the union of all reachable NFA states from the current subset, then apply ε-closure.</li>
+        <li>Any subset containing at least one NFA accept state is marked as an accepting DFA state.</li>
+      </ul>
 
-        <h2>Applications in Computer Science</h2>
-        <p>Automata theory finds practical applications in various areas:</p>
-        <ul>
-          <li>Compiler design and lexical analysis</li>
-          <li>Pattern matching and text processing</li>
-          <li>Protocol verification</li>
-          <li>Digital circuit design</li>
-        </ul>
-
-        <h2>Historical Development</h2>
-        <p>The development of automata theory has been crucial in understanding computation:</p>
-        <ul>
-          <li>Early work by Alan Turing on computational models</li>
-          <li>Development of regular expressions by Stephen Kleene</li>
-          <li>Contributions to formal language theory by Noam Chomsky</li>
-        </ul>
-
-        <h2>Modern Relevance</h2>
-        <p>Today, automata theory continues to be relevant in:</p>
-        <ul>
-          <li>Natural language processing</li>
-          <li>Machine learning algorithms</li>
-          <li>Software verification</li>
-          <li>Artificial intelligence</li>
-        </ul>
-      </div>
-    `
+      <h2>Try Converting Live</h2>
+      <p>Open the <strong>Ends with "01"</strong> NFA inside Statecraft Studio and click <strong>Convert → NFA / ε-NFA → DFA</strong> in the bottom dock to see subset construction run live on your graph.</p>
+    `,
   },
   {
-    id: 2,
-    title: "Regular Expressions in Practice",
-    excerpt: "Learn how to effectively use regular expressions for pattern matching and text processing. Discover practical examples and best practices.",
-    image: "https://i.ibb.co/Z1f0WP7B/regex.png",
-    date: "March 10, 2024",
-    readTime: "1 min read",
-    category: "Tutorial",
-    tags: ["Regex", "Pattern Matching", "Programming"],
-    author: "Richmond Constante",
-    authorRole: "Computer Science Student",
-    authorImage: "https://i.ibb.co/fWC8GYX/Rich.png",
+    id: 'regular-expressions-to-minimal-dfa',
+    title: 'From Regular Expressions to Minimal DFAs',
+    excerpt:
+      'Walk through the three-stage compiler pipeline: parsing expressions, Thompson’s ε-NFA construction, and partition refinement.',
+    date: 'September 2026',
+    readTime: '5 min read',
+    category: 'Guide',
+    tags: ['Regex', 'Thompson', 'Minimization'],
+    exampleId: 'contains-aba',
     content: `
-      <div class="prose">
-        <h2>Understanding Regular Expressions</h2>
-        <p>Regular expressions (regex) are powerful tools for pattern matching and text manipulation. They provide a concise and flexible means for identifying strings of text, such as particular characters, words, or patterns of characters.</p>
+      <h2>The Classic Three-Stage Pipeline</h2>
+      <p>Modern lexers and formal verification tools convert human-readable regular expressions into compact deterministic automata in three clean stages:</p>
+      <ul>
+        <li><strong>Stage 1 — Recursive-Descent Parsing:</strong> Turns an expression like <code>(a+b)*aba</code> into an abstract syntax tree respecting operator precedence (parentheses, quantifiers, concatenation, union).</li>
+        <li><strong>Stage 2 — Thompson’s Construction:</strong> Maps each AST node to a small ε-NFA fragment with one entry state and one exit state.</li>
+        <li><strong>Stage 3 — Determinize & Minimize:</strong> Applies subset construction to remove nondeterminism, then merges indistinguishable states using partition refinement.</li>
+      </ul>
 
-        <h2>Basic Syntax Elements</h2>
-        <p>Regular expressions use various special characters:</p>
-        <ul>
-          <li>Character classes: [abc], [^abc], [a-z]</li>
-          <li>Quantifiers: *, +, ?, {n}, {n,}, {n,m}</li>
-          <li>Anchors: ^, $, \\b, \\B</li>
-          <li>Groups and capturing: (), (?:), \\1</li>
-        </ul>
-
-        <h2>Common Use Cases</h2>
-        <p>Regular expressions are commonly used for:</p>
-        <ul>
-          <li>Form validation</li>
-          <li>Data extraction</li>
-          <li>String replacement</li>
-          <li>Text parsing</li>
-        </ul>
-
-        <h2>Best Practices</h2>
-        <p>When working with regular expressions:</p>
-        <ul>
-          <li>Keep expressions simple and readable</li>
-          <li>Use appropriate tools for testing</li>
-          <li>Consider performance implications</li>
-          <li>Document complex patterns</li>
-        </ul>
-      </div>
-    `
+      <h2>Why Minimization Matters</h2>
+      <p>By the Myhill–Nerode theorem, every regular language has a <em>unique</em> minimal DFA (up to state relabeling). Removing unreachable states and merging equivalent partitions produces diagrams that are dramatically easier to read and debug.</p>
+    `,
   },
   {
-    id: 3,
-    title: "Finite State Machines",
-    excerpt: "Explore the concept of finite state machines and their role in software development. Understand how FSMs can be used to model complex systems.",
-    image: "https://i.ibb.co/d0X50hmq/fsm.png",
-    date: "March 5, 2024",
-    readTime: "30 sec read",
-    category: "Implementation",
-    tags: ["FSM", "State Machines", "Design"],
-    author: "Richmond Constante",
-    authorRole: "Computer Science Student",
-    authorImage: "https://i.ibb.co/fWC8GYX/Rich.png",
+    id: 'understanding-pushdown-automata',
+    title: 'Beyond Regular Languages: Pushdown Automata & Stacks',
+    excerpt:
+      'Why finite automata fail on balanced delimiters like aⁿbⁿ, and how adding a single LIFO stack unlocks context-free languages.',
+    date: 'August 2026',
+    readTime: '4 min read',
+    category: 'Theory',
+    tags: ['PDA', 'Context-Free', 'Stack'],
+    exampleId: 'pda-anbn',
     content: `
-      <div class="prose">
-        <h2>Introduction to Finite State Machines</h2>
-        <p>Finite State Machines (FSMs) are mathematical models of computation that represent systems with a finite number of states. They are particularly useful in designing and analyzing systems where the flow of control depends on previous events.</p>
+      <h2>The Memory Limit of Finite Automata</h2>
+      <p>A finite automaton has a fixed number of states <code>k</code>. By the pigeonhole principle, any input longer than <code>k</code> must revisit some state—making it impossible to count unbounded nested structures such as balanced parentheses or <code>aⁿbⁿ</code>.</p>
 
-        <h2>Key Components</h2>
-        <p>A finite state machine consists of:</p>
-        <ul>
-          <li>States: Representing different conditions</li>
-          <li>Transitions: Rules for moving between states</li>
-          <li>Input alphabet: Valid inputs that trigger transitions</li>
-          <li>Initial state: Starting point of the machine</li>
-          <li>Final states: Accepting conditions</li>
-        </ul>
+      <h2>Adding a Pushdown Stack</h2>
+      <p>A Pushdown Automaton (PDA) attaches a last-in, first-out stack to a finite state controller. Every transition carries a triple <code>input, pop → push</code>:</p>
+      <ul>
+        <li>Read <code>a</code>, pop <code>ε</code>, push <code>A</code>: records each incoming <code>a</code> on the stack.</li>
+        <li>Read <code>b</code>, pop <code>A</code>, push <code>ε</code>: cancels one stored <code>A</code> for every matching <code>b</code>.</li>
+        <li>Read <code>ε</code>, pop <code>$</code>, push <code>$</code>: confirms the stack is back to its bottom sentinel and transitions to an accept state.</li>
+      </ul>
 
-        <h2>Types of FSMs</h2>
-        <p>There are several types of finite state machines:</p>
-        <ul>
-          <li>Deterministic (DFA)</li>
-          <li>Non-deterministic (NFA)</li>
-          <li>Moore machines</li>
-          <li>Mealy machines</li>
-        </ul>
-
-        <h2>Practical Applications</h2>
-        <p>FSMs are used in various domains:</p>
-        <ul>
-          <li>Digital circuit design</li>
-          <li>Protocol implementation</li>
-          <li>Game development</li>
-          <li>User interface design</li>
-        </ul>
-      </div>
-    `
-  }
+      <h2>Visualizing Stack Frames</h2>
+      <p>Load the <strong>Balanced aⁿbⁿ</strong> example in Statecraft Studio to inspect the live stack panel as each symbol is read.</p>
+    `,
+  },
 ];
 
 export default function Articles() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<'All' | ArticlePost['category']>('All');
 
-  const filteredPosts = BLOG_POSTS.filter(post => {
-    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         post.excerpt.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === "All" || post.category === selectedCategory;
-    return matchesSearch && matchesCategory;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  const filtered = ARTICLES.filter((a) => {
+    const matchesQ =
+      a.title.toLowerCase().includes(query.toLowerCase()) ||
+      a.excerpt.toLowerCase().includes(query.toLowerCase()) ||
+      a.tags.some((t) => t.toLowerCase().includes(query.toLowerCase()));
+    const matchesCat = category === 'All' || a.category === category;
+    return matchesQ && matchesCat;
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Hero Section */}
-      <div className="bg-gradient-to-r from-gray-900 to-indigo-900 dark:from-gray-800 dark:to-indigo-800 text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <h1 className="text-4xl font-bold mb-4">Latest Articles & Insights</h1>
-            <p className="text-xl text-gray-200">
-              Explore our collection of articles on automata theory, formal languages, and computational concepts.
-            </p>
-          </div>
+    <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0B0F17] py-14 lg:py-20">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mb-10">
+          <span className="font-mono text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
+            Field Notes
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-2 mb-3">
+            Articles & Guides
+          </h1>
+          <p className="text-base text-slate-600 dark:text-slate-400 max-w-2xl">
+            Short, visual essays on formal language algorithms, automata conversions, and compiler foundations.
+          </p>
         </div>
-      </div>
 
-      {/* Search and Filter Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-          <div className="relative flex-1 max-w-lg">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
+          <div className="relative flex-1 max-w-md">
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <AppIcon icon={Search01Icon} size={16} />
+            </span>
             <input
               type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
               placeholder="Search articles..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 pr-4 py-2 w-full border border-gray-300 dark:border-gray-600 rounded-lg 
-                       bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100
-                       focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 
-                       focus:border-indigo-500 dark:focus:border-indigo-400"
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
             />
           </div>
-          <div className="flex gap-2">
-            {["All", "Theory", "Tutorial", "Implementation"].map((category) => (
+
+          <div className="flex items-center gap-1.5">
+            {(['All', 'Theory', 'Guide', 'Algorithms'] as const).map((cat) => (
               <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  selectedCategory === category
-                    ? 'bg-indigo-600 dark:bg-indigo-500 text-white'
-                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  category === cat
+                    ? 'bg-slate-900 dark:bg-teal-600 text-white'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300'
                 }`}
               >
-                {category}
+                {cat}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Articles Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredPosts.map((post) => (
-            <article 
-              key={post.id} 
-              className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden 
-                       transition-transform hover:transform hover:scale-[1.02]
-                       dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]
-                       dark:border dark:border-gray-700"
+        <div className="grid md:grid-cols-3 gap-5">
+          {filtered.map((post) => (
+            <Link
+              key={post.id}
+              to={`/article/${post.id}`}
+              className="group flex flex-col justify-between p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-md transition-all"
             >
-              <img
-                src={post.image}
-                alt={post.title}
-                className="w-full h-48 object-cover"
-              />
-              <div className="p-6">
-                <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400 mb-3">
-                  <span className="flex items-center">
-                    <Calendar className="h-4 w-4 mr-1" />
-                    {post.date}
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-3">
+                  <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-semibold">
+                    {post.category}
                   </span>
-                  <span className="flex items-center">
-                    <Clock className="h-4 w-4 mr-1" />
+                  <span className="inline-flex items-center gap-1">
+                    <AppIcon icon={Clock01Icon} size={12} />
                     {post.readTime}
                   </span>
                 </div>
-                <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{post.title}</h2>
-                <p className="text-gray-600 dark:text-gray-300 mb-4">{post.excerpt}</p>
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {post.tags.map((tag, index) => (
-                    <span
-                      key={index}
-                      className="inline-flex items-center px-3 py-1 rounded-full text-sm 
-                               bg-indigo-50 dark:bg-indigo-900/50 
-                               text-indigo-700 dark:text-indigo-300"
-                    >
-                      <Tag className="h-3 w-3 mr-1" />
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <Link
-                  to={`/article/${post.id}`}
-                  className="inline-flex items-center text-indigo-600 dark:text-indigo-400 
-                           hover:text-indigo-700 dark:hover:text-indigo-300 font-medium"
-                >
-                  Read more
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Link>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors mb-2 leading-snug">
+                  {post.title}
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {post.excerpt}
+                </p>
               </div>
-            </article>
+
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <span className="text-slate-400">{post.date}</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-400">
+                  <span>Read</span>
+                  <AppIcon icon={ArrowRight02Icon} size={13} />
+                </span>
+              </div>
+            </Link>
           ))}
         </div>
       </div>

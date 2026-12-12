@@ -1,0 +1,199 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  CancelCircleIcon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  NextIcon,
+  PauseIcon,
+  PencilEdit01Icon,
+  PlayIcon,
+  RefreshIcon,
+} from '@hugeicons/core-free-icons';
+import { AppIcon } from '../AppIcon';
+import { SimulationStep } from '../../engine/types';
+
+interface TapeBarProps {
+  input: string;
+  onInputChange: (next: string) => void;
+  currentStepIndex: number;
+  totalSteps: number;
+  activeStep: SimulationStep | null;
+  isPlaying: boolean;
+  onTogglePlay: () => void;
+  onStepForward: () => void;
+  onReset: () => void;
+}
+
+export const TapeBar: React.FC<TapeBarProps> = ({
+  input,
+  onInputChange,
+  currentStepIndex,
+  totalSteps,
+  activeStep,
+  isPlaying,
+  onTogglePlay,
+  onStepForward,
+  onReset,
+}) => {
+  const [editing, setEditing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  const chars = input.split('');
+  const maxStep = Math.max(0, totalSteps - 1);
+  const status = activeStep?.status ?? 'ready';
+
+  return (
+    <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#141722] text-slate-100 shadow-[0_12px_36px_rgba(15,23,42,0.22)] border border-slate-800/90 max-w-[94vw] overflow-x-auto">
+      {/* INPUT label */}
+      <span className="font-mono text-[10px] font-semibold tracking-widest text-slate-400 uppercase select-none shrink-0 pl-0.5">
+        Input
+      </span>
+
+      {/* Interactive tape cells / inline editor */}
+      {editing ? (
+        <input
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(e) => onInputChange(e.target.value.replace(/\s+/g, ''))}
+          onBlur={() => setEditing(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === 'Escape') {
+              setEditing(false);
+            }
+          }}
+          placeholder="Type symbols..."
+          className="w-44 px-2.5 py-1 rounded-lg bg-slate-800/90 border border-teal-500/70 font-mono text-xs text-white tracking-[0.22em] focus:outline-none"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          title="Click to edit input string"
+          className="group flex items-center gap-1 px-1.5 py-0.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+        >
+          {chars.length === 0 ? (
+            <span className="px-2.5 py-1 rounded-md border border-dashed border-slate-700 font-mono text-xs text-slate-400">
+              ε (empty)
+            </span>
+          ) : (
+            chars.slice(0, 18).map((ch, idx) => {
+              const isHead = currentStepIndex > 0 && idx === currentStepIndex - 1;
+              const isConsumed = idx < currentStepIndex - 1;
+              const isRejectedHead = isHead && status === 'rejected';
+              const isAcceptedHead = isHead && status === 'accepted';
+
+              return (
+                <span
+                  key={`${idx}-${ch}`}
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-mono text-xs font-medium border transition-all ${
+                    isRejectedHead
+                      ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.5)] scale-105'
+                      : isAcceptedHead
+                      ? 'bg-emerald-500 text-white border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.5)] scale-105'
+                      : isHead
+                      ? 'bg-teal-500 text-white border-teal-400 shadow-[0_0_12px_rgba(20,184,166,0.5)] scale-105'
+                      : isConsumed
+                      ? 'bg-slate-800/40 text-slate-500 border-slate-800'
+                      : 'bg-slate-800/90 text-slate-100 border-slate-700/80'
+                  }`}
+                >
+                  {ch}
+                </span>
+              );
+            })
+          )}
+          {chars.length > 18 && (
+            <span className="font-mono text-[11px] text-slate-400 px-1">
+              +{chars.length - 18}
+            </span>
+          )}
+          <AppIcon icon={PencilEdit01Icon} size={13} className="text-slate-500 group-hover:text-teal-400 ml-1 transition-colors" />
+        </button>
+      )}
+
+      <div className="h-5 w-px bg-slate-800 shrink-0" />
+
+      {/* Playback controls */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onTogglePlay}
+          className="flex items-center justify-center w-8 h-8 rounded-lg bg-teal-600 hover:bg-teal-500 text-white transition-colors shadow-sm"
+          title={isPlaying ? 'Pause (Space)' : 'Play simulation (Space)'}
+        >
+          {isPlaying ? <AppIcon icon={PauseIcon} size={15} /> : <AppIcon icon={PlayIcon} size={15} className="ml-0.5" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={onStepForward}
+          disabled={currentStepIndex >= maxStep}
+          className="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 transition-colors"
+          title="Step forward (→)"
+        >
+          <AppIcon icon={NextIcon} size={15} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onReset}
+          className="flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
+          title="Reset simulation (R)"
+        >
+          <AppIcon icon={RefreshIcon} size={15} />
+        </button>
+
+        <span className="font-mono text-[11px] text-slate-400 tabular-nums px-1.5 min-w-[38px] text-center">
+          {currentStepIndex}/{maxStep}
+        </span>
+      </div>
+
+      <div className="h-5 w-px bg-slate-800 shrink-0 hidden sm:block" />
+
+      {/* Live Status Badge */}
+      <div
+        className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium shrink-0 ${
+          status === 'accepted'
+            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+            : status === 'rejected'
+            ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+            : status === 'running'
+            ? 'bg-teal-500/15 text-teal-300 border border-teal-500/30'
+            : 'bg-slate-800/80 text-slate-300 border border-slate-700/60'
+        }`}
+      >
+        {status === 'accepted' ? (
+          <>
+            <AppIcon icon={CheckmarkCircle02Icon} size={14} className="text-emerald-400" />
+            <span>Accepted</span>
+          </>
+        ) : status === 'rejected' ? (
+          <>
+            <AppIcon icon={CancelCircleIcon} size={14} className="text-rose-400" />
+            <span>Rejected</span>
+          </>
+        ) : status === 'running' ? (
+          <>
+            <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
+            <span>Running</span>
+          </>
+        ) : (
+          <>
+            <AppIcon icon={Clock01Icon} size={14} className="text-slate-400" />
+            <span>
+              Ready <span className="text-slate-500">{chars.length} symbols</span>
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

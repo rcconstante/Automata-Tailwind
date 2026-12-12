@@ -1,4 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-dot">
-  <circle cx="12" cy="12" r="10" stroke="#4f46e5"/>
-  <circle cx="12" cy="12" r="3" fill="#4f46e5"/>
-</svg> 
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#FFFFFF"/>
+  <!-- Curved transition arcs -->
+  <path d="M18.5 36.5 A17 17 0 0 1 28.5 18.5" stroke="#0F172A" stroke-width="2.75" stroke-linecap="round"/>
+  <path d="M25.2 17.2 L29.6 18.2 L27.3 22.1" fill="#0F172A"/>
+  <path d="M40.5 22 A17 17 0 0 1 46.5 36.5" stroke="#0F172A" stroke-width="2.75" stroke-linecap="round"/>
+  <path d="M49.2 34 L46.2 37.8 L43.4 34.1" fill="#0F172A"/>
+  <path d="M38.5 48.2 A17 17 0 0 1 23.2 46.8" stroke="#0F172A" stroke-width="2.75" stroke-linecap="round"/>
+  <path d="M24.2 50 L21.8 45.8 L26.4 45.3" fill="#0F172A"/>
+  <!-- Bottom-left state -->
+  <circle cx="18" cy="43" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.75"/>
+  <!-- Bottom-right state -->
+  <circle cx="45" cy="44" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.75"/>
+  <!-- Top accepting double-ring state -->
+  <circle cx="35" cy="18" r="8.5" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.5"/>
+  <circle cx="35" cy="18" r="5.2" fill="none" stroke="#0F766E" stroke-width="2"/>
+  <circle cx="35" cy="18" r="2.2" fill="#14B8A6"/>
+</svg>

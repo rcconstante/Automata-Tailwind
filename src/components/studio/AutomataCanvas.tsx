@@ -1,0 +1,863 @@
+import React, { useRef, useState, useEffect, useCallback } from 'react';
+import {
+  AutomatonMachine,
+  SimulationStep,
+  StateNode,
+  TransitionEdge,
+} from '../../engine/types';
+import { EPSILON, formatTransitionLabel, normalizeSymbol } from '../../engine/automataEngine';
+import { computeEdgeGeometry, STATE_RADIUS } from './geometry';
+import {
+  ArrowRight02Icon,
+  CheckmarkCircle02Icon,
+  Delete02Icon,
+  Flag02Icon,
+} from '@hugeicons/core-free-icons';
+import { AppIcon } from '../AppIcon';
+
+export type CanvasTool = 'select' | 'add-state' | 'add-edge';
+
+interface AutomataCanvasProps {
+  machine: AutomatonMachine;
+  onChange?: (updated: AutomatonMachine) => void;
+  activeStep?: SimulationStep | null;
+  tool?: CanvasTool;
+  onToolReset?: () => void;
+  readonly?: boolean;
+  zoom?: number;
+  pan?: { x: number; y: number };
+  onZoomChange?: (zoom: number) => void;
+  onPanChange?: (pan: { x: number; y: number }) => void;
+  svgRef?: React.RefObject<SVGSVGElement>;
+  className?: string;
+  viewBox?: string;
+}
+
+export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
+  machine,
+  onChange,
+  activeStep,
+  tool = 'select',
+  onToolReset,
+  readonly = false,
+  zoom = 1,
+  pan = { x: 0, y: 0 },
+  onZoomChange,
+  onPanChange,
+  svgRef: externalSvgRef,
+  className = '',
+  viewBox,
+}) => {
+  const internalSvgRef = useRef<SVGSVGElement>(null);
+  const svgRef = externalSvgRef ?? internalSvgRef;
+
+  const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+
+  // Dragging state node
+  const [draggingState, setDraggingState] = useState<{
+    id: string;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
+
+  // Panning canvas
+  const [panning, setPanning] = useState<{
+    startX: number;
+    startY: number;
+    origPanX: number;
+    origPanY: number;
+  } | null>(null);
+
+  // Drawing a new transition edge
+  const [edgeDraft, setEdgeDraft] = useState<{
+    fromId: string;
+    cursorX: number;
+    cursorY: number;
+  } | null>(null);
+
+  // Edge symbol input state for selected edge
+  const [edgeSymbolsText, setEdgeSymbolsText] = useState('');
+  const [edgePopText, setEdgePopText] = useState('');
+  const [edgePushText, setEdgePushText] = useState('');
+
+  // Clear selection if selected item disappeared (e.g. switched machine)
+  useEffect(() => {
+    if (selectedStateId && !machine.states.some((s) => s.id === selectedStateId)) {
+      setSelectedStateId(null);
+    }
+    if (selectedEdgeId && !machine.transitions.some((t) => t.id === selectedEdgeId)) {
+      setSelectedEdgeId(null);
+    }
+  }, [machine.id, machine.states, machine.transitions, selectedStateId, selectedEdgeId]);
+
+  useEffect(() => {
+    const edge = machine.transitions.find((t) => t.id === selectedEdgeId);
+    if (edge) {
+      setEdgeSymbolsText(edge.symbols.join(', '));
+      setEdgePopText(edge.pop ?? EPSILON);
+      setEdgePushText(edge.push ?? EPSILON);
+    }
+  }, [selectedEdgeId, machine.transitions]);
+
+  // Delete key removes selected state or transition
+  useEffect(() => {
+    if (readonly) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedStateId) {
+          e.preventDefault();
+          deleteState(selectedStateId);
+        } else if (selectedEdgeId) {
+          e.preventDefault();
+          deleteEdge(selectedEdgeId);
+        }
+      } else if (e.key === 'Escape') {
+        setSelectedStateId(null);
+        setSelectedEdgeId(null);
+        setEdgeDraft(null);
+        onToolReset?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
+  const screenToCanvas = useCallback(
+    (clientX: number, clientY: number) => {
+      const svg = svgRef.current;
+      if (!svg) return { x: 0, y: 0 };
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - pan.x) / zoom,
+        y: (clientY - rect.top - pan.y) / zoom,
+      };
+    },
+    [pan, zoom, svgRef]
+  );
+
+  const nextStateLabel = () => {
+    const used = new Set(machine.states.map((s) => s.label));
+    let n = 0;
+    while (used.has(`q${n}`)) n++;
+    return `q${n}`;
+  };
+
+  const addStateAt = (x: number, y: number) => {
+    if (readonly || !onChange) return;
+    const label = nextStateLabel();
+    const id = `s_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const snappedX = Math.round(x / 12) * 12;
+    const snappedY = Math.round(y / 12) * 12;
+    const newState: StateNode = {
+      id,
+      label,
+      x: snappedX,
+      y: snappedY,
+      isInitial: machine.states.length === 0,
+      isAccept: false,
+    };
+    onChange({
+      ...machine,
+      states: [...machine.states, newState],
+    });
+    setSelectedStateId(id);
+    setSelectedEdgeId(null);
+  };
+
+  const createOrSelectEdge = (fromId: string, toId: string) => {
+    if (readonly || !onChange) return;
+    const existing = machine.transitions.find((t) => t.from === fromId && t.to === toId);
+    if (existing) {
+      setSelectedEdgeId(existing.id);
+      setSelectedStateId(null);
+      return;
+    }
+
+    const defaultSymbol =
+      machine.type === 'eNFA' ? EPSILON : machine.transitions.some((t) => t.symbols.includes('a')) ? 'a' : '0';
+
+    const newEdge: TransitionEdge = {
+      id: `e_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      from: fromId,
+      to: toId,
+      symbols: [defaultSymbol],
+      ...(machine.type === 'PDA' ? { pop: EPSILON, push: EPSILON } : {}),
+    };
+
+    onChange({
+      ...machine,
+      transitions: [...machine.transitions, newEdge],
+    });
+    setSelectedEdgeId(newEdge.id);
+    setSelectedStateId(null);
+  };
+
+  const deleteState = (id: string) => {
+    if (readonly || !onChange) return;
+    const remaining = machine.states.filter((s) => s.id !== id);
+    if (remaining.length > 0 && !remaining.some((s) => s.isInitial)) {
+      remaining[0] = { ...remaining[0], isInitial: true };
+    }
+    onChange({
+      ...machine,
+      states: remaining,
+      transitions: machine.transitions.filter((t) => t.from !== id && t.to !== id),
+    });
+    setSelectedStateId(null);
+  };
+
+  const deleteEdge = (id: string) => {
+    if (readonly || !onChange) return;
+    onChange({
+      ...machine,
+      transitions: machine.transitions.filter((t) => t.id !== id),
+    });
+    setSelectedEdgeId(null);
+  };
+
+  const updateState = (id: string, patch: Partial<StateNode>) => {
+    if (readonly || !onChange) return;
+    onChange({
+      ...machine,
+      states: machine.states.map((s) => {
+        if (s.id === id) return { ...s, ...patch };
+        if (patch.isInitial) return { ...s, isInitial: false };
+        return s;
+      }),
+    });
+  };
+
+  const commitEdgeChanges = (
+    id: string,
+    rawSymbols: string,
+    rawPop?: string,
+    rawPush?: string
+  ) => {
+    if (readonly || !onChange) return;
+    const parsed = rawSymbols
+      .split(',')
+      .map((s) => normalizeSymbol(s))
+      .filter((s, i, arr) => s !== '' && arr.indexOf(s) === i);
+    const finalSymbols = parsed.length > 0 ? parsed : [EPSILON];
+
+    onChange({
+      ...machine,
+      transitions: machine.transitions.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              symbols: finalSymbols,
+              ...(machine.type === 'PDA'
+                ? {
+                    pop: normalizeSymbol(rawPop ?? t.pop ?? EPSILON),
+                    push: normalizeSymbol(rawPush ?? t.push ?? EPSILON),
+                  }
+                : {}),
+            }
+          : t
+      ),
+    });
+  };
+
+  const handleSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (readonly) return;
+    // Only handle clicks directly on the background SVG
+    if (e.target !== svgRef.current && (e.target as HTMLElement).dataset.bg !== 'true') {
+      return;
+    }
+
+    if (edgeDraft) {
+      setEdgeDraft(null);
+      return;
+    }
+
+    if (tool === 'add-state') {
+      const pt = screenToCanvas(e.clientX, e.clientY);
+      addStateAt(pt.x, pt.y);
+      onToolReset?.();
+      return;
+    }
+
+    setSelectedStateId(null);
+    setSelectedEdgeId(null);
+
+    if (onPanChange) {
+      setPanning({
+        startX: e.clientX,
+        startY: e.clientY,
+        origPanX: pan.x,
+        origPanY: pan.y,
+      });
+    }
+  };
+
+  const handleSvgDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (readonly) return;
+    if (e.target !== svgRef.current && (e.target as HTMLElement).dataset.bg !== 'true') {
+      return;
+    }
+    const pt = screenToCanvas(e.clientX, e.clientY);
+    addStateAt(pt.x, pt.y);
+  };
+
+  const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (readonly) return;
+    if (draggingState && onChange) {
+      const pt = screenToCanvas(e.clientX, e.clientY);
+      const nx = Math.round((pt.x - draggingState.offsetX) / 6) * 6;
+      const ny = Math.round((pt.y - draggingState.offsetY) / 6) * 6;
+      onChange({
+        ...machine,
+        states: machine.states.map((s) =>
+          s.id === draggingState.id ? { ...s, x: nx, y: ny } : s
+        ),
+      });
+      return;
+    }
+
+    if (edgeDraft) {
+      const pt = screenToCanvas(e.clientX, e.clientY);
+      setEdgeDraft({ ...edgeDraft, cursorX: pt.x, cursorY: pt.y });
+      return;
+    }
+
+    if (panning && onPanChange) {
+      onPanChange({
+        x: panning.origPanX + (e.clientX - panning.startX),
+        y: panning.origPanY + (e.clientY - panning.startY),
+      });
+    }
+  };
+
+  const handleSvgMouseUp = () => {
+    setDraggingState(null);
+    setPanning(null);
+  };
+
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    if (readonly || !onZoomChange || !onPanChange) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.08 : 0.92;
+    const nextZoom = Math.min(2.2, Math.max(0.45, Number((zoom * factor).toFixed(3))));
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const scaleRatio = nextZoom / zoom;
+    onPanChange({
+      x: mx - (mx - pan.x) * scaleRatio,
+      y: my - (my - pan.y) * scaleRatio,
+    });
+    onZoomChange(nextZoom);
+  };
+
+  const handleStateMouseDown = (e: React.MouseEvent, state: StateNode) => {
+    e.stopPropagation();
+    if (readonly) return;
+
+    if (edgeDraft) {
+      createOrSelectEdge(edgeDraft.fromId, state.id);
+      setEdgeDraft(null);
+      onToolReset?.();
+      return;
+    }
+
+    if (tool === 'add-edge' || e.shiftKey) {
+      setEdgeDraft({ fromId: state.id, cursorX: state.x, cursorY: state.y });
+      return;
+    }
+
+    setSelectedStateId(state.id);
+    setSelectedEdgeId(null);
+
+    const pt = screenToCanvas(e.clientX, e.clientY);
+    setDraggingState({
+      id: state.id,
+      offsetX: pt.x - state.x,
+      offsetY: pt.y - state.y,
+    });
+  };
+
+  const handleStateMouseUp = (e: React.MouseEvent, state: StateNode) => {
+    if (readonly) return;
+    if (edgeDraft && e.shiftKey) {
+      e.stopPropagation();
+      createOrSelectEdge(edgeDraft.fromId, state.id);
+      setEdgeDraft(null);
+    }
+  };
+
+  const activeStateIds = new Set(activeStep?.activeStateIds ?? []);
+  const activeTransitionIds = new Set(activeStep?.activeTransitionIds ?? []);
+  const simStatus = activeStep?.status ?? 'ready';
+
+  const selectedState = machine.states.find((s) => s.id === selectedStateId) ?? null;
+  const selectedEdge = machine.transitions.find((t) => t.id === selectedEdgeId) ?? null;
+
+  const selectedEdgeGeo = (() => {
+    if (!selectedEdge) return null;
+    const from = machine.states.find((s) => s.id === selectedEdge.from);
+    const to = machine.states.find((s) => s.id === selectedEdge.to);
+    if (!from || !to) return null;
+    return computeEdgeGeometry(selectedEdge, from, to, machine.transitions);
+  })();
+
+  const getCursorClass = () => {
+    if (readonly) return 'cursor-default';
+    if (tool === 'add-state') return 'cursor-crosshair';
+    if (tool === 'add-edge' || edgeDraft) return 'cursor-cell';
+    if (panning) return 'cursor-grabbing';
+    return 'cursor-default';
+  };
+
+  return (
+    <div className={`relative w-full h-full overflow-hidden select-none ${className}`}>
+      <svg
+        ref={svgRef}
+        viewBox={viewBox}
+        className={`w-full h-full ${getCursorClass()}`}
+        onMouseDown={handleSvgMouseDown}
+        onDoubleClick={handleSvgDoubleClick}
+        onMouseMove={handleSvgMouseMove}
+        onMouseUp={handleSvgMouseUp}
+        onMouseLeave={handleSvgMouseUp}
+        onWheel={handleWheel}
+      >
+        <defs>
+          <marker
+            id="arrow-default"
+            viewBox="0 0 10 10"
+            refX="8.5"
+            refY="5"
+            markerWidth="6.5"
+            markerHeight="6.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.2 L 9 5 L 0 8.8 z" className="fill-slate-500 dark:fill-slate-400" />
+          </marker>
+          <marker
+            id="arrow-active"
+            viewBox="0 0 10 10"
+            refX="8.5"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0D9488" />
+          </marker>
+          <marker
+            id="arrow-selected"
+            viewBox="0 0 10 10"
+            refX="8.5"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0EA5E9" />
+          </marker>
+        </defs>
+
+        {/* Transparent background hit target */}
+        <rect data-bg="true" x="-5000" y="-5000" width="10000" height="10000" fill="transparent" />
+
+        <g transform={viewBox ? undefined : `translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+          {/* Transitions */}
+          {machine.transitions.map((edge) => {
+            const from = machine.states.find((s) => s.id === edge.from);
+            const to = machine.states.find((s) => s.id === edge.to);
+            if (!from || !to) return null;
+
+            const geo = computeEdgeGeometry(edge, from, to, machine.transitions);
+            const isSelected = edge.id === selectedEdgeId;
+            const isActive = activeTransitionIds.has(edge.id);
+            const labelText = formatTransitionLabel(edge, machine.type);
+            const pillWidth = Math.max(22, labelText.length * 7.6 + 12);
+
+            return (
+              <g
+                key={edge.id}
+                className={readonly ? '' : 'cursor-pointer group'}
+                onMouseDown={(e) => {
+                  if (readonly) return;
+                  e.stopPropagation();
+                  setSelectedEdgeId(edge.id);
+                  setSelectedStateId(null);
+                }}
+              >
+                {/* Wide invisible hit target for easy selection */}
+                <path d={geo.path} fill="none" stroke="transparent" strokeWidth={16} />
+                <path
+                  d={geo.path}
+                  fill="none"
+                  strokeWidth={isActive ? 2.4 : isSelected ? 2.2 : 1.6}
+                  className={
+                    isActive
+                      ? 'stroke-teal-600 dark:stroke-teal-400 transition-colors'
+                      : isSelected
+                      ? 'stroke-sky-500 transition-colors'
+                      : 'stroke-slate-400 dark:stroke-slate-500 group-hover:stroke-slate-600 dark:group-hover:stroke-slate-300 transition-colors'
+                  }
+                  markerEnd={
+                    isActive
+                      ? 'url(#arrow-active)'
+                      : isSelected
+                      ? 'url(#arrow-selected)'
+                      : 'url(#arrow-default)'
+                  }
+                />
+
+                {/* Label pill */}
+                <g transform={`translate(${geo.labelX}, ${geo.labelY})`}>
+                  <rect
+                    x={-pillWidth / 2}
+                    y={-11}
+                    width={pillWidth}
+                    height={22}
+                    rx={5}
+                    className={
+                      isActive
+                        ? 'fill-teal-50 dark:fill-teal-950/90 stroke-teal-500'
+                        : isSelected
+                        ? 'fill-sky-50 dark:fill-sky-950/90 stroke-sky-500'
+                        : 'fill-white dark:fill-slate-900 stroke-slate-200 dark:stroke-slate-700'
+                    }
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className={`font-mono text-[11px] font-medium pointer-events-none ${
+                      isActive
+                        ? 'fill-teal-700 dark:fill-teal-300'
+                        : isSelected
+                        ? 'fill-sky-700 dark:fill-sky-300'
+                        : 'fill-slate-700 dark:fill-slate-200'
+                    }`}
+                  >
+                    {labelText}
+                  </text>
+                </g>
+              </g>
+            );
+          })}
+
+          {/* Draft transition preview line */}
+          {edgeDraft && (() => {
+            const fromState = machine.states.find((s) => s.id === edgeDraft.fromId);
+            if (!fromState) return null;
+            return (
+              <line
+                x1={fromState.x}
+                y1={fromState.y}
+                x2={edgeDraft.cursorX}
+                y2={edgeDraft.cursorY}
+                stroke="#0D9488"
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                markerEnd="url(#arrow-active)"
+                className="pointer-events-none"
+              />
+            );
+          })()}
+
+          {/* State Nodes */}
+          {machine.states.map((state) => {
+            const isSelected = state.id === selectedStateId;
+            const isActive = activeStateIds.has(state.id);
+            const isAcceptedFinal = isActive && simStatus === 'accepted';
+            const isRejectedFinal = isActive && simStatus === 'rejected';
+
+            return (
+              <g
+                key={state.id}
+                transform={`translate(${state.x}, ${state.y})`}
+                className={readonly ? '' : 'cursor-grab active:cursor-grabbing'}
+                onMouseDown={(e) => handleStateMouseDown(e, state)}
+                onMouseUp={(e) => handleStateMouseUp(e, state)}
+              >
+                {/* Incoming start arrow */}
+                {state.isInitial && (
+                  <line
+                    x1={-(STATE_RADIUS + 34)}
+                    y1={0}
+                    x2={-(STATE_RADIUS + 5)}
+                    y2={0}
+                    strokeWidth={1.7}
+                    className={
+                      isActive
+                        ? 'stroke-teal-600 dark:stroke-teal-400'
+                        : 'stroke-slate-400 dark:stroke-slate-500'
+                    }
+                    markerEnd={isActive ? 'url(#arrow-active)' : 'url(#arrow-default)'}
+                  />
+                )}
+
+                {/* Active simulation halo */}
+                {isActive && (
+                  <circle
+                    r={STATE_RADIUS + 8}
+                    fill="none"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 4"
+                    className={
+                      isAcceptedFinal
+                        ? 'stroke-emerald-500/70'
+                        : isRejectedFinal
+                        ? 'stroke-rose-500/70'
+                        : 'stroke-teal-500/70'
+                    }
+                  />
+                )}
+
+                {/* Outer state circle */}
+                <circle
+                  r={STATE_RADIUS}
+                  strokeWidth={isActive || isSelected ? 2.2 : 1.6}
+                  className={
+                    isAcceptedFinal
+                      ? 'fill-emerald-50 dark:fill-emerald-950/80 stroke-emerald-600 dark:stroke-emerald-400 transition-colors'
+                      : isRejectedFinal
+                      ? 'fill-rose-50 dark:fill-rose-950/80 stroke-rose-600 dark:stroke-rose-400 transition-colors'
+                      : isActive
+                      ? 'fill-teal-50 dark:fill-teal-950/80 stroke-teal-600 dark:stroke-teal-400 transition-colors'
+                      : isSelected
+                      ? 'fill-white dark:fill-slate-900 stroke-sky-500 transition-colors'
+                      : 'fill-white dark:fill-slate-900 stroke-slate-400 dark:stroke-slate-500 hover:stroke-slate-600 dark:hover:stroke-slate-300 transition-colors'
+                  }
+                />
+
+                {/* Inner ring for accept states */}
+                {state.isAccept && (
+                  <circle
+                    r={STATE_RADIUS - 5}
+                    fill="none"
+                    strokeWidth={1.5}
+                    className={
+                      isAcceptedFinal
+                        ? 'stroke-emerald-600 dark:stroke-emerald-400'
+                        : isRejectedFinal
+                        ? 'stroke-rose-600 dark:stroke-rose-400'
+                        : isActive
+                        ? 'stroke-teal-600 dark:stroke-teal-400'
+                        : isSelected
+                        ? 'stroke-sky-500'
+                        : 'stroke-slate-400 dark:stroke-slate-500'
+                    }
+                  />
+                )}
+
+                {/* State label */}
+                <text
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className={`font-mono text-[13px] font-medium pointer-events-none ${
+                    isAcceptedFinal
+                      ? 'fill-emerald-800 dark:fill-emerald-200'
+                      : isRejectedFinal
+                      ? 'fill-rose-800 dark:fill-rose-200'
+                      : isActive
+                      ? 'fill-teal-800 dark:fill-teal-200'
+                      : 'fill-slate-800 dark:fill-slate-100'
+                  }`}
+                >
+                  {state.label}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+
+      {/* Contextual State Popover ("Controls where you look") */}
+      {!readonly && selectedState && (
+        <div
+          style={{
+            left: Math.min(
+              Math.max(16, selectedState.x * zoom + pan.x + STATE_RADIUS * zoom + 14),
+              (svgRef.current?.clientWidth ?? 900) - 245
+            ),
+            top: Math.min(
+              Math.max(84, selectedState.y * zoom + pan.y - 44),
+              (svgRef.current?.clientHeight ?? 600) - 180
+            ),
+          }}
+          className="absolute z-20 w-56 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 shadow-xl p-3 text-xs"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+              State Inspector
+            </span>
+            <button
+              onClick={() => deleteState(selectedState.id)}
+              className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors"
+              title="Delete state (Del)"
+            >
+              <AppIcon icon={Delete02Icon} size={14} />
+            </button>
+          </div>
+
+          <input
+            type="text"
+            value={selectedState.label}
+            onChange={(e) => updateState(selectedState.id, { label: e.target.value.slice(0, 8) })}
+            className="w-full px-2.5 py-1.5 mb-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+            placeholder="Label"
+          />
+
+          <div className="grid grid-cols-2 gap-1.5 mb-2">
+            <button
+              onClick={() => updateState(selectedState.id, { isInitial: !selectedState.isInitial })}
+              className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
+                selectedState.isInitial
+                  ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <AppIcon icon={Flag02Icon} size={14} />
+              Start
+            </button>
+            <button
+              onClick={() => updateState(selectedState.id, { isAccept: !selectedState.isAccept })}
+              className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
+                selectedState.isAccept
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <AppIcon icon={CheckmarkCircle02Icon} size={14} />
+              Accept
+            </button>
+          </div>
+
+          <button
+            onClick={() => {
+              setEdgeDraft({
+                fromId: selectedState.id,
+                cursorX: selectedState.x + 60,
+                cursorY: selectedState.y,
+              });
+              setSelectedStateId(null);
+            }}
+            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-teal-600 text-white hover:bg-slate-800 dark:hover:bg-teal-500 font-medium transition-colors"
+          >
+            <AppIcon icon={ArrowRight02Icon} size={14} />
+            Add transition
+          </button>
+        </div>
+      )}
+
+      {/* Contextual Transition Popover */}
+      {!readonly && selectedEdge && selectedEdgeGeo && (
+        <div
+          style={{
+            left: Math.min(
+              Math.max(16, selectedEdgeGeo.labelX * zoom + pan.x + 22),
+              (svgRef.current?.clientWidth ?? 900) - 255
+            ),
+            top: Math.min(
+              Math.max(84, selectedEdgeGeo.labelY * zoom + pan.y - 36),
+              (svgRef.current?.clientHeight ?? 600) - 200
+            ),
+          }}
+          className="absolute z-20 w-60 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 shadow-xl p-3 text-xs"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+              Transition Rule
+            </span>
+            <button
+              onClick={() => deleteEdge(selectedEdge.id)}
+              className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors"
+              title="Delete transition (Del)"
+            >
+              <AppIcon icon={Delete02Icon} size={14} />
+            </button>
+          </div>
+
+          <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+            Input symbol(s) <span className="opacity-70">(comma-separated)</span>
+          </label>
+          <div className="flex gap-1.5 mb-2">
+            <input
+              type="text"
+              value={edgeSymbolsText}
+              onChange={(e) => {
+                setEdgeSymbolsText(e.target.value);
+                commitEdgeChanges(selectedEdge.id, e.target.value, edgePopText, edgePushText);
+              }}
+              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+              placeholder="0, 1"
+            />
+            {machine.type !== 'DFA' && (
+              <button
+                onClick={() => {
+                  const next = edgeSymbolsText.trim()
+                    ? `${edgeSymbolsText}, ${EPSILON}`
+                    : EPSILON;
+                  setEdgeSymbolsText(next);
+                  commitEdgeChanges(selectedEdge.id, next, edgePopText, edgePushText);
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/50"
+                title="Insert epsilon (ε)"
+              >
+                ε
+              </button>
+            )}
+          </div>
+
+          {machine.type === 'PDA' && (
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+              <div>
+                <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                  Stack Pop
+                </label>
+                <input
+                  type="text"
+                  value={edgePopText}
+                  onChange={(e) => {
+                    setEdgePopText(e.target.value);
+                    commitEdgeChanges(selectedEdge.id, edgeSymbolsText, e.target.value, edgePushText);
+                  }}
+                  className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs text-slate-900 dark:text-white"
+                  placeholder="ε"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                  Stack Push
+                </label>
+                <input
+                  type="text"
+                  value={edgePushText}
+                  onChange={(e) => {
+                    setEdgePushText(e.target.value);
+                    commitEdgeChanges(selectedEdge.id, edgeSymbolsText, edgePopText, e.target.value);
+                  }}
+                  className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs text-slate-900 dark:text-white"
+                  placeholder="ε"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Subtle hint when drafting an edge */}
+      {!readonly && edgeDraft && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg pointer-events-none">
+          Click a target state to connect (click same state for self-loop, Esc to cancel)
+        </div>
+      )}
+    </div>
+  );
+};

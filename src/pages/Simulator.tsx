@@ -1,0 +1,1204 @@
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  Add01Icon,
+  Alert02Icon,
+  ArrowDataTransferHorizontalIcon,
+  ArrowDown01Icon,
+  BookOpen01Icon,
+  Cancel01Icon,
+  CheckListIcon,
+  CodeIcon,
+  CommandIcon,
+  Delete02Icon,
+  Download04Icon,
+  FloppyDiskIcon,
+  FlowConnectionIcon,
+  FolderOpenIcon,
+  HelpCircleIcon,
+  ImageDownload02Icon,
+  Layers01Icon,
+  Maximize02Icon,
+  Moon02Icon,
+  Share08Icon,
+  Sun03Icon,
+  ZoomInAreaIcon,
+  ZoomOutAreaIcon,
+} from '@hugeicons/core-free-icons';
+import { AppIcon } from '../components/AppIcon';
+import { BrandLogo } from '../components/BrandLogo';
+import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
+import { TapeBar } from '../components/studio/TapeBar';
+import {
+  BatchTestsModal,
+  CommandItem,
+  CommandPaletteModal,
+  ExamplesModal,
+  RegexCompilerModal,
+} from '../components/studio/StudioModals';
+import {
+  autoLayoutMachine,
+  convertEnfaToNfa,
+  convertNfaToDfa,
+  minimizeDfa,
+  simulateMachine,
+  validateMachineStructure,
+} from '../engine/automataEngine';
+import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
+import { AutomatonMachine, MachineType } from '../engine/types';
+import { useTheme } from '../contexts/ThemeContext';
+
+const STORAGE_KEY = 'statecraft-workspace-v1';
+
+const TYPE_BADGE: Record<MachineType, { label: string; className: string }> = {
+  DFA: {
+    label: 'DFA',
+    className:
+      'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800',
+  },
+  NFA: {
+    label: 'NFA',
+    className:
+      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800',
+  },
+  eNFA: {
+    label: 'ε-NFA',
+    className:
+      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800',
+  },
+  PDA: {
+    label: 'PDA',
+    className:
+      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800',
+  },
+};
+
+function cloneMachine(m: AutomatonMachine, overrideId?: string): AutomatonMachine {
+  return {
+    ...m,
+    id: overrideId ?? `m_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    states: m.states.map((s) => ({ ...s })),
+    transitions: m.transitions.map((t) => ({ ...t, symbols: [...t.symbols] })),
+    sampleTests: m.sampleTests ? m.sampleTests.map((t) => ({ ...t })) : undefined,
+  };
+}
+
+function loadInitialWorkspace(): AutomatonMachine[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].states) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [cloneMachine(EXAMPLE_MACHINES[0], 'ws-dfa-1'), cloneMachine(EXAMPLE_MACHINES[2], 'ws-nfa-1')];
+}
+
+export default function Simulator() {
+  const { theme, toggleTheme } = useTheme();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [machines, setMachines] = useState<AutomatonMachine[]>(loadInitialWorkspace);
+  const [activeId, setActiveId] = useState<string>(() => machines[0]?.id ?? '');
+
+  const activeMachine = useMemo(
+    () => machines.find((m) => m.id === activeId) ?? machines[0],
+    [machines, activeId]
+  );
+
+  const [inputString, setInputString] = useState<string>(() => activeMachine?.defaultInput ?? '11001010');
+  const [currentStepIdx, setCurrentStepIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const [tool, setTool] = useState<CanvasTool>('select');
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+
+  // Menus & Modals
+  const [openTabsMenu, setOpenTabsMenu] = useState(false);
+  const [openTypeMenu, setOpenTypeMenu] = useState(false);
+  const [openConvertMenu, setOpenConvertMenu] = useState(false);
+  const [openExportMenu, setOpenExportMenu] = useState(false);
+  const [openHelpPopover, setOpenHelpPopover] = useState(false);
+  const [openWarningsPopover, setOpenWarningsPopover] = useState(false);
+
+  const [regexModalOpen, setRegexModalOpen] = useState(false);
+  const [examplesModalOpen, setExamplesModalOpen] = useState(false);
+  const [testsModalOpen, setTestsModalOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const svgRef = useRef<SVGSVGElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const canvasWrapperRef = useRef<HTMLDivElement>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Persist workspace to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(machines));
+    } catch {
+      // ignore quota errors
+    }
+  }, [machines]);
+
+  // Handle URL query params (?example=... or ?demo=hero or ?shared=...)
+  useEffect(() => {
+    const exampleId = searchParams.get('example');
+    const demo = searchParams.get('demo');
+    const shared = searchParams.get('m');
+
+    if (shared) {
+      try {
+        const decoded = JSON.parse(decodeURIComponent(atob(shared))) as AutomatonMachine;
+        if (decoded && Array.isArray(decoded.states) && Array.isArray(decoded.transitions)) {
+          const fresh = cloneMachine(decoded);
+          setMachines((prev) => [fresh, ...prev]);
+          setActiveId(fresh.id);
+          setInputString(fresh.defaultInput ?? '');
+          showToast(`Loaded shared machine "${fresh.name}"`);
+        }
+      } catch {
+        showToast('Invalid share link data.');
+      }
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    if (demo === 'hero') {
+      const fresh = cloneMachine(HERO_DEMO_MACHINE);
+      const centered = autoLayoutMachine(fresh);
+      setMachines((prev) => [centered, ...prev]);
+      setActiveId(centered.id);
+      setInputString(centered.defaultInput);
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    if (exampleId) {
+      const found = EXAMPLE_MACHINES.find((e) => e.id === exampleId);
+      if (found) {
+        const fresh = cloneMachine(found);
+        setMachines((prev) => [fresh, ...prev]);
+        setActiveId(fresh.id);
+        setInputString(fresh.defaultInput);
+      }
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, showToast]);
+
+  // Center graph smoothly whenever active machine changes
+  const fitToView = useCallback(
+    (targetMachine?: AutomatonMachine) => {
+      const m = targetMachine ?? activeMachine;
+      const wrapper = canvasWrapperRef.current;
+      if (!m || !wrapper || m.states.length === 0) {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+        return;
+      }
+      const rect = wrapper.getBoundingClientRect();
+      const xs = m.states.map((s) => s.x);
+      const ys = m.states.map((s) => s.y);
+      const minX = Math.min(...xs) - 90;
+      const maxX = Math.max(...xs) + 90;
+      const minY = Math.min(...ys) - 100;
+      const maxY = Math.max(...ys) + 100;
+
+      const contentW = Math.max(240, maxX - minX);
+      const contentH = Math.max(200, maxY - minY);
+      const availW = Math.max(320, rect.width - 140);
+      const availH = Math.max(260, rect.height - 210);
+
+      const nextZoom = Math.min(1.25, Math.max(0.55, Math.min(availW / contentW, availH / contentH)));
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+
+      setZoom(Number(nextZoom.toFixed(2)));
+      setPan({
+        x: Math.round(rect.width / 2 - centerX * nextZoom),
+        y: Math.round(rect.height / 2 - centerY * nextZoom),
+      });
+    },
+    [activeMachine]
+  );
+
+  useEffect(() => {
+    fitToView(activeMachine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId]);
+
+  // Simulation steps
+  const steps = useMemo(
+    () => (activeMachine ? simulateMachine(activeMachine, inputString) : []),
+    [activeMachine, inputString]
+  );
+
+  const safeStepIdx = Math.min(currentStepIdx, Math.max(0, steps.length - 1));
+  const activeStep = steps[safeStepIdx] ?? null;
+
+  const warnings = useMemo(
+    () => (activeMachine ? validateMachineStructure(activeMachine) : []),
+    [activeMachine]
+  );
+
+  // Playback timer
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (safeStepIdx >= steps.length - 1) {
+      setIsPlaying(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setCurrentStepIdx((prev) => Math.min(prev + 1, steps.length - 1));
+    }, 680);
+    return () => clearTimeout(timer);
+  }, [isPlaying, safeStepIdx, steps.length]);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (safeStepIdx >= steps.length - 1) {
+          setCurrentStepIdx(0);
+          setIsPlaying(true);
+        } else {
+          setIsPlaying((p) => !p);
+        }
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setIsPlaying(false);
+        setCurrentStepIdx((prev) => Math.min(prev + 1, Math.max(0, steps.length - 1)));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setIsPlaying(false);
+        setCurrentStepIdx((prev) => Math.max(prev - 1, 0));
+      } else if (e.key.toLowerCase() === 'r') {
+        setIsPlaying(false);
+        setCurrentStepIdx(0);
+      } else if (e.key.toLowerCase() === 's' && !e.metaKey && !e.ctrlKey) {
+        setTool((t) => (t === 'add-state' ? 'select' : 'add-state'));
+      } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey) {
+        setTool((t) => (t === 'add-edge' ? 'select' : 'add-edge'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [safeStepIdx, steps.length]);
+
+  const updateActiveMachine = (updated: AutomatonMachine) => {
+    setMachines((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+  };
+
+  const openMachineInNewTab = (machine: AutomatonMachine, message?: string) => {
+    const fresh = cloneMachine(machine);
+    setMachines((prev) => [fresh, ...prev]);
+    setActiveId(fresh.id);
+    setInputString(fresh.defaultInput ?? '');
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+    if (message) showToast(message);
+  };
+
+  const handleCreateBlank = (type: MachineType = 'DFA') => {
+    const count = machines.length + 1;
+    const blank: AutomatonMachine = {
+      id: `m_${Date.now()}`,
+      name: `${type === 'eNFA' ? 'ε-NFA' : type} ${count}`,
+      type,
+      defaultInput: '0101',
+      states: [
+        { id: 'q0', label: 'q0', x: 360, y: 280, isInitial: true, isAccept: false },
+        { id: 'q1', label: 'q1', x: 560, y: 280, isInitial: false, isAccept: true },
+      ],
+      transitions: [
+        {
+          id: 't1',
+          from: 'q0',
+          to: 'q1',
+          symbols: ['0'],
+          ...(type === 'PDA' ? { pop: 'ε', push: 'A' } : {}),
+        },
+      ],
+    };
+    setMachines((prev) => [blank, ...prev]);
+    setActiveId(blank.id);
+    setInputString(blank.defaultInput);
+    setCurrentStepIdx(0);
+    setIsPlaying(false);
+    setOpenTabsMenu(false);
+  };
+
+  const handleCloseTab = (id: string) => {
+    if (machines.length <= 1) {
+      showToast('Keep at least one machine open.');
+      return;
+    }
+    const remaining = machines.filter((m) => m.id !== id);
+    setMachines(remaining);
+    if (activeId === id) {
+      setActiveId(remaining[0].id);
+      setInputString(remaining[0].defaultInput ?? '');
+      setCurrentStepIdx(0);
+      setIsPlaying(false);
+    }
+  };
+
+  const handleClearCanvas = () => {
+    updateActiveMachine({
+      ...activeMachine,
+      states: [],
+      transitions: [],
+    });
+    showToast('Canvas cleared. Double-click anywhere to add a state.');
+  };
+
+  const handleSaveJson = () => {
+    const payload = JSON.stringify({ ...activeMachine, defaultInput: inputString }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeMachine.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.statecraft.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Saved "${activeMachine.name}" as JSON.`);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as AutomatonMachine;
+        if (!Array.isArray(parsed.states) || !Array.isArray(parsed.transitions)) {
+          throw new Error('Invalid file format');
+        }
+        openMachineInNewTab(parsed, `Imported "${parsed.name || file.name}"`);
+      } catch {
+        showToast('Could not parse JSON machine file.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const buildCleanExportSvgString = (): string | null => {
+    if (!activeMachine || activeMachine.states.length === 0) return null;
+    const xs = activeMachine.states.map((s) => s.x);
+    const ys = activeMachine.states.map((s) => s.y);
+    const pad = 110;
+    const minX = Math.min(...xs) - pad;
+    const minY = Math.min(...ys) - pad;
+    const width = Math.max(360, Math.max(...xs) + pad - minX);
+    const height = Math.max(240, Math.max(...ys) + pad - minY);
+
+    const svgEl = svgRef.current;
+    if (!svgEl) return null;
+
+    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('viewBox', `${minX} ${minY} ${width} ${height}`);
+    clone.setAttribute('width', `${Math.round(width)}`);
+    clone.setAttribute('height', `${Math.round(height)}`);
+
+    const innerG = clone.querySelector('g');
+    if (innerG) innerG.removeAttribute('transform');
+
+    const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bgRect.setAttribute('x', `${minX}`);
+    bgRect.setAttribute('y', `${minY}`);
+    bgRect.setAttribute('width', `${width}`);
+    bgRect.setAttribute('height', `${height}`);
+    bgRect.setAttribute('fill', theme === 'dark' ? '#0B0F17' : '#FFFFFF');
+    clone.insertBefore(bgRect, clone.firstChild);
+
+    // Inline computed stroke/fill colors for standalone SVG/PNG rendering
+    const origNodes = svgEl.querySelectorAll('path, circle, line, rect, text');
+    const cloneNodes = clone.querySelectorAll('path, circle, line, rect, text');
+    // Offset by 1 because we inserted bgRect
+    origNodes.forEach((orig, idx) => {
+      const target = cloneNodes[idx + 1];
+      if (!target) return;
+      const cs = window.getComputedStyle(orig);
+      if (cs.stroke && cs.stroke !== 'none') target.setAttribute('stroke', cs.stroke);
+      if (cs.fill) target.setAttribute('fill', cs.fill);
+      if (orig.tagName === 'text') {
+        target.setAttribute('font-family', 'JetBrains Mono, monospace');
+        target.setAttribute('font-size', cs.fontSize || '12px');
+      }
+    });
+
+    return new XMLSerializer().serializeToString(clone);
+  };
+
+  const handleExportSvg = () => {
+    const svgStr = buildCleanExportSvgString();
+    if (!svgStr) {
+      showToast('Add at least one state before exporting.');
+      return;
+    }
+    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeMachine.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setOpenExportMenu(false);
+    showToast('Exported SVG diagram.');
+  };
+
+  const handleExportPng = () => {
+    const svgStr = buildCleanExportSvgString();
+    if (!svgStr) {
+      showToast('Add at least one state before exporting.');
+      return;
+    }
+    const img = new Image();
+    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    img.onload = () => {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0);
+        const pngUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = `${activeMachine.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+        a.click();
+      }
+      URL.revokeObjectURL(url);
+      showToast('Exported 2x PNG diagram.');
+    };
+    img.src = url;
+    setOpenExportMenu(false);
+  };
+
+  const handleShareLink = async () => {
+    try {
+      const compact = { ...activeMachine, defaultInput: inputString };
+      const encoded = btoa(encodeURIComponent(JSON.stringify(compact)));
+      const shareUrl = `${window.location.origin}/simulator?m=${encoded}`;
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('Shareable machine link copied to clipboard.');
+    } catch {
+      showToast('Could not copy link — try saving as JSON instead.');
+    }
+  };
+
+  const handleConvert = (action: 'nfa-to-dfa' | 'enfa-to-nfa' | 'minimize' | 'layout') => {
+    setOpenConvertMenu(false);
+    if (action === 'layout') {
+      const laidOut = autoLayoutMachine(activeMachine);
+      updateActiveMachine(laidOut);
+      setTimeout(() => fitToView(laidOut), 20);
+      showToast('Auto-arranged states cleanly.');
+      return;
+    }
+    if (activeMachine.type === 'PDA') {
+      showToast('Finite automaton conversions apply to DFA, NFA, and ε-NFA.');
+      return;
+    }
+    if (action === 'enfa-to-nfa') {
+      const res = convertEnfaToNfa(activeMachine);
+      openMachineInNewTab(res, 'Eliminated ε-transitions → NFA.');
+    } else if (action === 'nfa-to-dfa') {
+      const res = convertNfaToDfa(activeMachine);
+      openMachineInNewTab(res, 'Converted to equivalent DFA via subset construction.');
+    } else if (action === 'minimize') {
+      const res = minimizeDfa(activeMachine);
+      openMachineInNewTab(res, `Minimized DFA to ${res.states.length} states.`);
+    }
+  };
+
+  const commandItems: CommandItem[] = useMemo(
+    () => [
+      { id: 'add-state', group: 'Draw', label: 'Toggle Add State tool', shortcut: 'S', action: () => setTool('add-state') },
+      { id: 'add-edge', group: 'Draw', label: 'Toggle Draw Transition tool', shortcut: 'E', action: () => setTool('add-edge') },
+      { id: 'regex', group: 'Build', label: 'Compile Regular Expression to Automaton', action: () => setRegexModalOpen(true) },
+      { id: 'examples', group: 'Build', label: 'Browse Worked Examples', action: () => setExamplesModalOpen(true) },
+      { id: 'tests', group: 'Simulate', label: 'Open Batch Test Suite', action: () => setTestsModalOpen(true) },
+      { id: 'nfa-dfa', group: 'Convert', label: 'Convert NFA / ε-NFA → DFA (Subset Construction)', action: () => handleConvert('nfa-to-dfa') },
+      { id: 'enfa-nfa', group: 'Convert', label: 'Eliminate ε-transitions (ε-NFA → NFA)', action: () => handleConvert('enfa-to-nfa') },
+      { id: 'min-dfa', group: 'Convert', label: 'Minimize DFA (Partition Refinement)', action: () => handleConvert('minimize') },
+      { id: 'layout', group: 'Canvas', label: 'Auto-Layout States', action: () => handleConvert('layout') },
+      { id: 'fit', group: 'Canvas', label: 'Fit Diagram to Screen', action: () => fitToView() },
+      { id: 'export-png', group: 'Export', label: 'Export Diagram as PNG (2x)', action: handleExportPng },
+      { id: 'export-svg', group: 'Export', label: 'Export Diagram as SVG', action: handleExportSvg },
+      { id: 'save-json', group: 'File', label: 'Save Machine as JSON', action: handleSaveJson },
+      { id: 'share', group: 'File', label: 'Copy Shareable Link', action: handleShareLink },
+      { id: 'new-dfa', group: 'Workspace', label: 'New Blank DFA Tab', action: () => handleCreateBlank('DFA') },
+      { id: 'new-pda', group: 'Workspace', label: 'New Blank PDA Tab', action: () => handleCreateBlank('PDA') },
+      { id: 'theme', group: 'View', label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Canvas`, action: toggleTheme },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeMachine, theme]
+  );
+
+  const closeAllMenus = () => {
+    setOpenTabsMenu(false);
+    setOpenTypeMenu(false);
+    setOpenConvertMenu(false);
+    setOpenExportMenu(false);
+    setOpenHelpPopover(false);
+    setOpenWarningsPopover(false);
+  };
+
+  return (
+    <div
+      className="relative h-screen w-screen overflow-hidden bg-blueprint-grid flex flex-col"
+      onMouseDown={closeAllMenus}
+    >
+      {/* Hidden JSON file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={handleImportJson}
+      />
+
+      {/* TOP FLOATING BAR */}
+      <div className="pointer-events-none fixed top-3.5 left-4 right-4 z-30 flex items-start justify-between gap-3">
+        {/* Top-Left Brand + Machine Selector Pill */}
+        <div
+          className="pointer-events-auto relative flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <Link
+            to="/"
+            className="flex items-center pr-1.5 border-r border-slate-200 dark:border-slate-800 hover:opacity-80 transition-opacity"
+            title="Back to Statecraft home"
+          >
+            <BrandLogo size={24} showWordmark={false} />
+          </Link>
+
+          {/* Editable machine name */}
+          {editingTitle ? (
+            <input
+              type="text"
+              value={activeMachine.name}
+              onChange={(e) =>
+                updateActiveMachine({ ...activeMachine, name: e.target.value.slice(0, 32) })
+              }
+              onBlur={() => setEditingTitle(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') setEditingTitle(false);
+              }}
+              className="w-32 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+              autoFocus
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingTitle(true)}
+              className="text-xs font-semibold text-slate-900 dark:text-white hover:text-teal-700 dark:hover:text-teal-300 max-w-[140px] truncate px-1"
+              title="Click to rename machine"
+            >
+              {activeMachine.name}
+            </button>
+          )}
+
+          {/* Machine Type Badge + Switcher */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenTypeMenu((o) => !o);
+                setOpenTabsMenu(false);
+              }}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border transition-opacity hover:opacity-80 ${TYPE_BADGE[activeMachine.type].className}`}
+              title="Change machine type"
+            >
+              {TYPE_BADGE[activeMachine.type].label}
+            </button>
+
+            {openTypeMenu && (
+              <div className="absolute left-0 top-full mt-2 w-40 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-40">
+                {(['DFA', 'NFA', 'eNFA', 'PDA'] as MachineType[]).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => {
+                      updateActiveMachine({ ...activeMachine, type: t });
+                      setOpenTypeMenu(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                      activeMachine.type === t
+                        ? 'font-semibold text-teal-700 dark:text-teal-300'
+                        : 'text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <span>{t === 'eNFA' ? 'ε-NFA' : t}</span>
+                    {activeMachine.type === t && <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
+
+          {/* Workspace Tabs Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenTabsMenu((o) => !o);
+                setOpenTypeMenu(false);
+              }}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-1"
+            >
+              <span>{machines.length} open</span>
+              <AppIcon icon={ArrowDown01Icon} size={13} />
+            </button>
+
+            {openTabsMenu && (
+              <div className="absolute left-0 top-full mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden z-40">
+                <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Open Machines
+                  </span>
+                  <button
+                    onClick={() => handleCreateBlank('DFA')}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                  >
+                    <AppIcon icon={Add01Icon} size={12} />
+                    New
+                  </button>
+                </div>
+                <div className="max-h-60 overflow-y-auto py-1">
+                  {machines.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`flex items-center justify-between px-3 py-2 text-xs cursor-pointer ${
+                        m.id === activeMachine.id
+                          ? 'bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 font-medium'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                      onClick={() => {
+                        setActiveId(m.id);
+                        setInputString(m.defaultInput ?? '');
+                        setCurrentStepIdx(0);
+                        setIsPlaying(false);
+                        setOpenTabsMenu(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="truncate">{m.name}</span>
+                        <span className="font-mono text-[10px] opacity-60">
+                          {m.type === 'eNFA' ? 'ε-NFA' : m.type}
+                        </span>
+                      </div>
+                      {machines.length > 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCloseTab(m.id);
+                          }}
+                          className="p-0.5 rounded text-slate-400 hover:text-rose-500"
+                          title="Close tab"
+                        >
+                          <AppIcon icon={Cancel01Icon} size={13} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Top-Center Floating Dark Tape Runner */}
+        <div
+          className="pointer-events-auto hidden md:block"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <TapeBar
+            input={inputString}
+            onInputChange={(val) => {
+              setInputString(val);
+              setCurrentStepIdx(0);
+              setIsPlaying(false);
+            }}
+            currentStepIndex={safeStepIdx}
+            totalSteps={steps.length}
+            activeStep={activeStep}
+            isPlaying={isPlaying}
+            onTogglePlay={() => {
+              if (safeStepIdx >= steps.length - 1) {
+                setCurrentStepIdx(0);
+                setIsPlaying(true);
+              } else {
+                setIsPlaying((p) => !p);
+              }
+            }}
+            onStepForward={() => {
+              setIsPlaying(false);
+              setCurrentStepIdx((p) => Math.min(p + 1, Math.max(0, steps.length - 1)));
+            }}
+            onReset={() => {
+              setIsPlaying(false);
+              setCurrentStepIdx(0);
+            }}
+          />
+        </div>
+
+        {/* Top-Right Utility Controls */}
+        <div
+          className="pointer-events-auto flex items-center gap-1.5"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {warnings.length > 0 && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenWarningsPopover((o) => !o)}
+                className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/80 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-medium shadow-sm"
+                title="Machine validation notices"
+              >
+                <AppIcon icon={Alert02Icon} size={15} />
+                <span className="hidden sm:inline">{warnings.length}</span>
+              </button>
+              {openWarningsPopover && (
+                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3 z-40">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-2">
+                    Validation Notices
+                  </div>
+                  <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                    {warnings.map((w, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <span className="text-amber-500 mt-0.5">•</span>
+                        <span>{w}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Zoom Controls */}
+          <div className="hidden sm:flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_6px_24px_rgba(15,23,42,0.06)] p-1">
+            <button
+              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.12).toFixed(2))))}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Zoom out"
+            >
+              <AppIcon icon={ZoomOutAreaIcon} size={15} />
+            </button>
+            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 px-1.5 min-w-[42px] text-center">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.12).toFixed(2))))}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Zoom in"
+            >
+              <AppIcon icon={ZoomInAreaIcon} size={15} />
+            </button>
+            <button
+              onClick={() => fitToView()}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Fit to screen"
+            >
+              <AppIcon icon={Maximize02Icon} size={15} />
+            </button>
+          </div>
+
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="p-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shadow-[0_6px_24px_rgba(15,23,42,0.06)] transition-colors"
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          >
+            <AppIcon icon={theme === 'dark' ? Sun03Icon : Moon02Icon} size={16} />
+          </button>
+
+          {/* Shortcuts Helper */}
+          <div className="relative">
+            <button
+              onClick={() => setOpenHelpPopover((o) => !o)}
+              className="p-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shadow-[0_6px_24px_rgba(15,23,42,0.06)] transition-colors"
+              title="Canvas controls & shortcuts"
+            >
+              <AppIcon icon={HelpCircleIcon} size={16} />
+            </button>
+            {openHelpPopover && (
+              <div className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3.5 text-xs z-40">
+                <div className="font-semibold text-slate-900 dark:text-white mb-2">
+                  Canvas Controls
+                </div>
+                <div className="space-y-1.5 text-slate-600 dark:text-slate-400">
+                  <div className="flex justify-between">
+                    <span>Add state</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">Double-click / S</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Draw transition</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">Shift + Drag / E</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Play / Pause</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">Space</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Step forward / back</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">→ / ←</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Reset tape</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">R</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Delete selected</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">Del</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Command palette</span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">⌘K / Ctrl+K</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile TapeBar */}
+      <div
+        className="md:hidden fixed top-16 left-3 right-3 z-20 flex justify-center"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <TapeBar
+          input={inputString}
+          onInputChange={(val) => {
+            setInputString(val);
+            setCurrentStepIdx(0);
+            setIsPlaying(false);
+          }}
+          currentStepIndex={safeStepIdx}
+          totalSteps={steps.length}
+          activeStep={activeStep}
+          isPlaying={isPlaying}
+          onTogglePlay={() => {
+            if (safeStepIdx >= steps.length - 1) {
+              setCurrentStepIdx(0);
+              setIsPlaying(true);
+            } else {
+              setIsPlaying((p) => !p);
+            }
+          }}
+          onStepForward={() => {
+            setIsPlaying(false);
+            setCurrentStepIdx((p) => Math.min(p + 1, Math.max(0, steps.length - 1)));
+          }}
+          onReset={() => {
+            setIsPlaying(false);
+            setCurrentStepIdx(0);
+          }}
+        />
+      </div>
+
+      {/* MAIN FULL-VIEWPORT CANVAS */}
+      <div ref={canvasWrapperRef} className="flex-1 w-full h-full">
+        <AutomataCanvas
+          machine={activeMachine}
+          onChange={updateActiveMachine}
+          activeStep={activeStep}
+          tool={tool}
+          onToolReset={() => setTool('select')}
+          zoom={zoom}
+          pan={pan}
+          onZoomChange={setZoom}
+          onPanChange={setPan}
+          svgRef={svgRef}
+        />
+      </div>
+
+      {/* PDA LIVE STACK PANEL */}
+      {activeMachine.type === 'PDA' && (
+        <div
+          className="fixed right-4 top-24 z-20 w-40 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-lg p-3"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              PDA Stack
+            </span>
+            <AppIcon icon={Layers01Icon} size={13} className="text-rose-500" />
+          </div>
+          <div className="flex flex-col-reverse gap-1 min-h-[110px] p-1.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+            {(activeStep?.stack ?? ['$']).map((sym, i, arr) => (
+              <div
+                key={`${i}-${sym}`}
+                className={`py-1 px-2 rounded text-center font-mono text-xs font-semibold border ${
+                  i === arr.length - 1
+                    ? 'bg-teal-50 dark:bg-teal-950/70 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {sym}
+              </div>
+            ))}
+          </div>
+          <div className="mt-1.5 text-[10px] text-center font-mono text-slate-400">
+            TOP ↑ · BOTTOM $
+          </div>
+        </div>
+      )}
+
+      {/* EMPTY CANVAS HINT */}
+      {activeMachine.states.length === 0 && (
+        <div className="pointer-events-none fixed inset-0 flex items-center justify-center z-10">
+          <div className="text-center px-6 py-4 rounded-2xl bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              Canvas is empty
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Double-click anywhere to place a state, or load an example from the dock below.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING BOTTOM DOCK */}
+      <div
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[96vw]"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-[0_12px_36px_rgba(15,23,42,0.10)] overflow-x-auto">
+          <DockButton
+            icon={Add01Icon}
+            label="State"
+            active={tool === 'add-state'}
+            onClick={() => setTool((t) => (t === 'add-state' ? 'select' : 'add-state'))}
+          />
+          <DockButton
+            icon={FlowConnectionIcon}
+            label="Edge"
+            active={tool === 'add-edge'}
+            onClick={() => setTool((t) => (t === 'add-edge' ? 'select' : 'add-edge'))}
+          />
+          <DockButton
+            icon={CodeIcon}
+            label="Regex"
+            onClick={() => setRegexModalOpen(true)}
+          />
+          <DockButton
+            icon={BookOpen01Icon}
+            label="Examples"
+            onClick={() => setExamplesModalOpen(true)}
+          />
+          <DockButton
+            icon={CheckListIcon}
+            label="Tests"
+            onClick={() => setTestsModalOpen(true)}
+          />
+
+          {/* Convert Dropdown */}
+          <div className="relative">
+            <DockButton
+              icon={ArrowDataTransferHorizontalIcon}
+              label="Convert"
+              active={openConvertMenu}
+              onClick={() => {
+                setOpenConvertMenu((o) => !o);
+                setOpenExportMenu(false);
+              }}
+            />
+            {openConvertMenu && (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
+                <button
+                  onClick={() => handleConvert('nfa-to-dfa')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">NFA / ε-NFA → DFA</div>
+                  <div className="text-[10px] text-slate-400">Subset construction</div>
+                </button>
+                <button
+                  onClick={() => handleConvert('enfa-to-nfa')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">ε-NFA → NFA</div>
+                  <div className="text-[10px] text-slate-400">Eliminate epsilon transitions</div>
+                </button>
+                <button
+                  onClick={() => handleConvert('minimize')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">Minimize DFA</div>
+                  <div className="text-[10px] text-slate-400">Merge equivalent states</div>
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <button
+                  onClick={() => handleConvert('layout')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-teal-700 dark:text-teal-300 font-medium"
+                >
+                  Auto-Layout Diagram
+                </button>
+              </div>
+            )}
+          </div>
+
+          <DockButton
+            icon={FolderOpenIcon}
+            label="Open"
+            onClick={() => fileInputRef.current?.click()}
+          />
+          <DockButton
+            icon={FloppyDiskIcon}
+            label="Save"
+            onClick={handleSaveJson}
+          />
+
+          {/* Export Dropdown */}
+          <div className="relative">
+            <DockButton
+              icon={ImageDownload02Icon}
+              label="Export"
+              active={openExportMenu}
+              onClick={() => {
+                setOpenExportMenu((o) => !o);
+                setOpenConvertMenu(false);
+              }}
+            />
+            {openExportMenu && (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
+                <button
+                  onClick={handleExportPng}
+                  className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
+                >
+                  <AppIcon icon={Download04Icon} size={14} />
+                  Export PNG (2×)
+                </button>
+                <button
+                  onClick={handleExportSvg}
+                  className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
+                >
+                  <AppIcon icon={CodeIcon} size={14} />
+                  Export SVG
+                </button>
+              </div>
+            )}
+          </div>
+
+          <DockButton icon={Share08Icon} label="Share" onClick={handleShareLink} />
+          <DockButton icon={Delete02Icon} label="Clear" onClick={handleClearCanvas} danger />
+
+          <div className="h-7 w-px bg-slate-200 dark:bg-slate-800 mx-1 shrink-0" />
+
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium whitespace-nowrap transition-colors shrink-0"
+          >
+            <AppIcon icon={CommandIcon} size={13} />
+            <span className="font-mono text-[11px] font-semibold">K</span>
+            <span className="text-slate-400 dark:text-slate-500 hidden sm:inline">everything else</span>
+          </button>
+        </div>
+      </div>
+
+      {/* TOAST */}
+      {toast && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shadow-xl">
+          {toast}
+        </div>
+      )}
+
+      {/* MODALS */}
+      <RegexCompilerModal
+        open={regexModalOpen}
+        onClose={() => setRegexModalOpen(false)}
+        onCompile={(compiled) =>
+          openMachineInNewTab(compiled, `Compiled "${compiled.regex}" to ${compiled.type}.`)
+        }
+      />
+
+      <ExamplesModal
+        open={examplesModalOpen}
+        onClose={() => setExamplesModalOpen(false)}
+        onSelect={(ex) => openMachineInNewTab(ex, `Loaded "${ex.name}"`)}
+      />
+
+      <BatchTestsModal
+        open={testsModalOpen}
+        onClose={() => setTestsModalOpen(false)}
+        machine={activeMachine}
+        onTraceInput={(str) => {
+          setInputString(str);
+          setCurrentStepIdx(0);
+          setIsPlaying(true);
+        }}
+      />
+
+      <CommandPaletteModal
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        commands={commandItems}
+      />
+    </div>
+  );
+}
+
+interface DockButtonProps {
+  icon: Parameters<typeof AppIcon>[0]['icon'];
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  danger?: boolean;
+}
+
+const DockButton: React.FC<DockButtonProps> = ({ icon, label, onClick, active, danger }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl min-w-[50px] transition-all shrink-0 ${
+      active
+        ? 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 ring-1 ring-teal-200 dark:ring-teal-800'
+        : danger
+        ? 'text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50'
+        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+    }`}
+  >
+    <AppIcon icon={icon} size={16} />
+    <span className="text-[10px] font-medium leading-tight">{label}</span>
+  </button>
+);

@@ -1,615 +1,515 @@
-/// <reference types="node" />
+import React, { useState, useMemo, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowDataTransferHorizontalIcon,
+  ArrowRight02Icon,
+  CheckListIcon,
+  CheckmarkCircle02Icon,
+  CodeIcon,
+  Download04Icon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  RefreshIcon,
+  SparklesIcon,
+} from '@hugeicons/core-free-icons';
+import { AppIcon } from '../components/AppIcon';
+import { AutomataCanvas } from '../components/studio/AutomataCanvas';
+import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
+import { simulateMachine } from '../engine/automataEngine';
+import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngine';
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { CircleDot, ArrowRight, X, Play, MousePointer, CheckCircle2, Pin, Pause, SkipBack, SkipForward, PlayCircle, ChevronLeft, ChevronRight, XCircle, Maximize, Minimize } from 'lucide-react';
-import { GraphvizViewer } from '../components/GraphvizViewer';
-import Testimonials from '../components/Testimonials';
-import FAQ from '../components/FAQ';
-import BuiltUsing from '../components/BuiltUsing';
-import { ErrorModal } from '../components/ErrorModal';
-import { 
-  DFA_1, DFA_2, CFG_1, CFG_2, PDA_1, PDA_2,
-  generateDotGraph, validateString, validatePDA, validateCFG,
-  StateCheck 
-} from '../lib/automata';
+const TYPE_PILL: Record<string, string> = {
+  DFA: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800',
+  NFA: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800',
+  eNFA: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800',
+  PDA: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800',
+};
 
-type VisualizationType = 'DFA' | 'CFG' | 'PDA' | null;
-
-interface ValidationEntry {
-  input: string;
-  isValid: boolean | null;
-  stateChecks: StateCheck[] | null;
-}
-
-const REGULAR_EXPRESSIONS = [
-  '(aa+bb)(a+b)*(aba+bab+bbb+aaa)(ab+ba)*(bb+aa)(a+b)*(a*ba*ba*)(bab+bba+bbb+aba)(a+b)*',
-  '(1+0)(1+0)*(11+00)(11+00)*(1+0)(0+1)(11*00*)((00)*+(11)*)(11+00)(11+00)*(1+0)*'
+const CORE_PILLARS = [
+  {
+    code: '01 · TRACE',
+    icon: PlayIcon,
+    title: 'Step symbol by symbol',
+    body: 'Watch active states, fired edges, parallel NFA branches, and live PDA stack frames animate in lockstep with the tape head.',
+  },
+  {
+    code: '02 · COMPILE',
+    icon: CodeIcon,
+    title: 'Regex to minimized DFA',
+    body: 'Type any regular expression like (a+b)*aba and compile straight to Thompson ε-NFA, NFA, or partition-minimized DFA.',
+  },
+  {
+    code: '03 · CONVERT',
+    icon: ArrowDataTransferHorizontalIcon,
+    title: 'Formal transformations',
+    body: 'Eliminate ε-transitions, run subset construction, minimize equivalent states, and auto-arrange graphs in a single click.',
+  },
+  {
+    code: '04 · EXPORT',
+    icon: Download04Icon,
+    title: 'Local-first & portable',
+    body: 'Everything persists privately in your browser. Run batch test suites, copy shareable links, or export 2× PNG, SVG, and JSON.',
+  },
 ];
 
-function Home() {
+export default function Home() {
+  const navigate = useNavigate();
+
+  // Hero interactive mini-simulator state
+  const [heroInput, setHeroInput] = useState(HERO_DEMO_MACHINE.defaultInput);
+  const [heroStepIdx, setHeroStepIdx] = useState(1);
+  const [heroPlaying, setHeroPlaying] = useState(false);
+
+  // Quick Regex try-it box
+  const [quickRegex, setQuickRegex] = useState('(a+b)*aba');
+
+  const heroSteps = useMemo(
+    () => simulateMachine(HERO_DEMO_MACHINE, heroInput),
+    [heroInput]
+  );
+
+  const safeHeroIdx = Math.min(heroStepIdx, Math.max(0, heroSteps.length - 1));
+  const activeHeroStep = heroSteps[safeHeroIdx] ?? null;
+
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
-  const [activeVisualization, setActiveVisualization] = useState<VisualizationType>(null);
-  const [selectedRegex, setSelectedRegex] = useState<number>(0);
-  const [validationEntries, setValidationEntries] = useState<ValidationEntry[]>([]);
-  const [simulatingIndex, setSimulatingIndex] = useState<number | null>(null);
-  const [currentStateIndex, setCurrentStateIndex] = useState<number>(0);
-  const [hasValidated, setHasValidated] = useState(false);
-  const [textareaValue, setTextareaValue] = useState('');
-  const [isPaused, setIsPaused] = useState(false);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const simulationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const [isFullScreen, setIsFullScreen] = useState(false);
-  const visualizationRef = useRef<HTMLDivElement>(null);
-  
-  // Error modal state
-  const [errorModalOpen, setErrorModalOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-
-  const currentAutomaton = useMemo(() => {
-    switch (activeVisualization) {
-      case 'DFA':
-        return selectedRegex === 0 ? DFA_1 : DFA_2;
-      case 'CFG':
-        return selectedRegex === 0 ? CFG_1 : CFG_2;
-      case 'PDA':
-        return selectedRegex === 0 ? PDA_1 : PDA_2;
-      default:
-        return null;
+    if (!heroPlaying) return;
+    if (safeHeroIdx >= heroSteps.length - 1) {
+      setHeroPlaying(false);
+      return;
     }
-  }, [activeVisualization, selectedRegex]);
+    const timer = setTimeout(() => {
+      setHeroStepIdx((prev) => Math.min(prev + 1, heroSteps.length - 1));
+    }, 750);
+    return () => clearTimeout(timer);
+  }, [heroPlaying, safeHeroIdx, heroSteps.length]);
 
-  const dotGraph = useMemo(() => {
-    if (!currentAutomaton || activeVisualization === 'CFG' || activeVisualization === 'PDA') return null;
-
-    if (simulatingIndex !== null && validationEntries[simulatingIndex]?.stateChecks) {
-      // Make sure currentStateIndex is within bounds
-      const stateChecks = validationEntries[simulatingIndex].stateChecks!;
-      const safeIndex = Math.min(currentStateIndex, stateChecks.length - 1);
-      
-      // Now safely access the stateCheck
-      const stateCheck = stateChecks[safeIndex];
-      
-      // Add a null check before accessing properties
-      if (stateCheck) {
-        const color = stateCheck.isValid ? 'lightgreen' : 'red';
-        
-        if (activeVisualization === 'DFA') {
-          return generateDotGraph(currentAutomaton as any, stateCheck.state, color);
-        }
-      }
+  const quickValidation = useMemo(() => validateRegexSyntax(quickRegex), [quickRegex]);
+  const quickPreview = useMemo(() => {
+    if (!quickValidation.valid) return null;
+    try {
+      return compileRegexToMachine(quickRegex, 'DFA');
+    } catch {
       return null;
     }
+  }, [quickRegex, quickValidation.valid]);
 
-    if (activeVisualization === 'DFA') {
-      return generateDotGraph(currentAutomaton as any);
-    }
-    return null;
-  }, [activeVisualization, currentAutomaton, simulatingIndex, currentStateIndex, validationEntries]);
-
-  const validateSingleString = (input: string): { isValid: boolean; stateChecks: StateCheck[] | null } => {
-    if (!currentAutomaton) return { isValid: false, stateChecks: null };
-
-    if (!input.trim()) {
-      return { isValid: false, stateChecks: null };
-    }
-
-    // Check if input contains valid characters for the selected regex
-    const validChars = selectedRegex === 0 ? /^[ab]*$/ : /^[01]*$/;
-    if (!validChars.test(input)) {
-      return { isValid: false, stateChecks: [{ state: 'Start', isValid: false }] };
-    }
-
-    return validateString(currentAutomaton as any, input);
+  const toggleBit = (idx: number) => {
+    const arr = heroInput.split('');
+    arr[idx] = arr[idx] === '1' ? '0' : '1';
+    setHeroInput(arr.join(''));
+    setHeroStepIdx(0);
+    setHeroPlaying(false);
   };
 
-  const handleValidateAll = () => {
-    if (!currentAutomaton) return;
-
-    const lines = textareaValue.split('\n').filter(line => line.trim());
-    
-    // Check if any line contains invalid characters
-    const validChars = selectedRegex === 0 ? /^[ab]*$/ : /^[01]*$/;
-    const invalidLine = lines.find(line => !validChars.test(line));
-    
-    if (invalidLine) {
-      // Show error modal for invalid characters
-      const allowedChars = selectedRegex === 0 ? "'a' and 'b'" : "'0' and '1'";
-      setErrorMessage(`Invalid characters detected in input: "${invalidLine}". Only ${allowedChars} are allowed for the selected pattern.`);
-      setErrorModalOpen(true);
-      return;
+  const handleOpenQuickRegex = () => {
+    if (!quickPreview) return;
+    try {
+      const encoded = btoa(encodeURIComponent(JSON.stringify(quickPreview)));
+      navigate(`/simulator?m=${encoded}`);
+    } catch {
+      navigate('/simulator');
     }
-    
-    const newEntries = lines.map(input => {
-      const result = validateSingleString(input);
-      return {
-        input,
-        isValid: result.isValid,
-        stateChecks: result.stateChecks
-      };
-    });
-
-    setValidationEntries(newEntries);
-    setHasValidated(true);
-  };
-
-  useEffect(() => {
-    if (simulatingIndex !== null && isAutoPlaying && !isPaused) {
-      // Start the simulation immediately when autoplay is enabled
-      stepThroughSimulation(simulatingIndex);
-    }
-    
-    // If we're at the final step, make sure we're paused
-    if (simulatingIndex !== null && validationEntries[simulatingIndex]?.stateChecks) {
-      const stateChecks = validationEntries[simulatingIndex].stateChecks!;
-      if (currentStateIndex >= stateChecks.length - 1) {
-        setIsAutoPlaying(false);
-        setIsPaused(true);
-      }
-    }
-  }, [simulatingIndex, isAutoPlaying, isPaused, currentStateIndex, validationEntries]);
-
-  const handleSimulate = (index: number) => {
-    // First reset any existing simulation
-    if (simulatingIndex !== null) {
-      if (simulationTimeoutRef.current) {
-        clearTimeout(simulationTimeoutRef.current);
-        simulationTimeoutRef.current = null;
-      }
-      // Force the autoplay to stop for the previous simulation
-      setIsAutoPlaying(false);
-      setIsPaused(true);
-    }
-    
-    if (!validationEntries[index]?.stateChecks) return;
-
-    // Set up the simulation but start paused
-    setCurrentStateIndex(0);
-    setIsPaused(true);
-    setIsAutoPlaying(false);
-    setSimulatingIndex(index);
-  };
-
-  const handleTogglePlayPause = () => {
-    if (simulatingIndex === null) return;
-    
-    const newPausedState = !isPaused;
-    setIsPaused(newPausedState);
-    
-    if (!newPausedState) {
-      setIsAutoPlaying(true);
-      stepThroughSimulation(simulatingIndex);
-    } else {
-      setIsAutoPlaying(false);
-      if (simulationTimeoutRef.current) {
-        clearTimeout(simulationTimeoutRef.current);
-        simulationTimeoutRef.current = null;
-      }
-    }
-  };
-
-  const handleResetSimulation = () => {
-    if (simulationTimeoutRef.current) {
-      clearTimeout(simulationTimeoutRef.current);
-      simulationTimeoutRef.current = null;
-    }
-    setSimulatingIndex(null);
-    setCurrentStateIndex(0);
-    setIsPaused(true);
-    setIsAutoPlaying(false);
-  };
-
-  const stepThroughSimulation = async (index: number) => {
-    if (!validationEntries[index]?.stateChecks || isPaused || !isAutoPlaying) return;
-    
-    const stateChecks = validationEntries[index].stateChecks!;
-    const maxIndex = stateChecks.length - 1;
-    
-    if (currentStateIndex >= maxIndex) {
-      // Stop the autoplay and pause when we reach the final state
-      setIsAutoPlaying(false);
-      setIsPaused(true);
-      
-      // Ensure we're at the last state index
-      setCurrentStateIndex(maxIndex);
-      
-      // The UI will show the completion message and enable the textarea
-      // based on these values
-      return;
-    }
-    
-    // Clear any existing timeout to prevent multiple timeouts
-    if (simulationTimeoutRef.current) {
-      clearTimeout(simulationTimeoutRef.current);
-      simulationTimeoutRef.current = null;
-    }
-    
-    // Use the functional update form to ensure we're using the latest state
-    setCurrentStateIndex(prevIndex => {
-      const nextIndex = Math.min(prevIndex + 1, maxIndex); // Ensure we don't exceed maxIndex
-      
-      // Set up the next step after the state has been updated
-      simulationTimeoutRef.current = setTimeout(() => {
-        if (nextIndex >= maxIndex) {
-          // We're about to reach the final state in the next step
-          // Make sure we pause
-          setIsAutoPlaying(false);
-          setIsPaused(true);
-        } else if (!isPaused && isAutoPlaying && simulatingIndex === index) {
-          stepThroughSimulation(index);
-        }
-      }, 1500); // Changed from 1000 to 1500 milliseconds (1.5 seconds)
-      
-      return nextIndex;
-    });
-  };
-
-  const handleStepForward = () => {
-    if (simulatingIndex === null || !validationEntries[simulatingIndex]?.stateChecks || currentStateIndex >= (validationEntries[simulatingIndex]?.stateChecks?.length || 0) - 1) return;
-    
-    const stateChecks = validationEntries[simulatingIndex].stateChecks!;
-    
-    if (currentStateIndex < stateChecks.length - 1) {
-      setCurrentStateIndex(prevIndex => prevIndex + 1);
-    }
-  };
-
-  const handleStepBackward = () => {
-    if (simulatingIndex === null) return;
-    
-    if (currentStateIndex > 0) {
-      setCurrentStateIndex(prevIndex => prevIndex - 1);
-    }
-  };
-
-  const handleVisualizationChange = (type: VisualizationType) => {
-    setActiveVisualization(type);
-    setValidationEntries([]);
-    setTextareaValue('');
-    setHasValidated(false);
-  };
-
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
-    setTextareaValue(newValue);
-    setHasValidated(false);
-  };
-
-  const toggleFullScreen = () => {
-    if (!document.fullscreenElement) {
-      // Enter fullscreen
-      if (visualizationRef.current?.requestFullscreen) {
-        visualizationRef.current.requestFullscreen().catch(err => {
-          console.error(`Error attempting to enable fullscreen: ${err.message}`);
-        });
-      }
-    } else {
-      // Exit fullscreen
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      }
-    }
-  };
-
-  useEffect(() => {
-    const handleFullScreenChange = () => {
-      setIsFullScreen(!!document.fullscreenElement);
-    };
-
-    document.addEventListener('fullscreenchange', handleFullScreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullScreenChange);
-    };
-  }, []);
-
-  const renderVisualization = () => {
-    if (!activeVisualization) return null;
-
-    const visualizationHeight = activeVisualization === 'PDA' ? 'h-[800px]' : 'h-[400px]';
-
-    return (
-      <div className="mb-8 p-6 bg-white dark:bg-gray-800 rounded-lg shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-semibold text-gray-800 dark:text-white">{activeVisualization} Visualization</h3>
-          <button 
-            onClick={toggleFullScreen}
-            className="p-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 rounded-full transition-colors"
-            title={isFullScreen ? "Exit fullscreen" : "View fullscreen"}
-          >
-            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
-          </button>
-        </div>
-        {activeVisualization === 'CFG' ? (
-          <div className="font-mono text-left p-4 bg-gray-50 dark:bg-gray-700 rounded text-gray-800 dark:text-gray-200">
-            {(selectedRegex === 0 ? CFG_1 : CFG_2).productions.map((production, index) => (
-              <div key={index} className="mb-2">{production}</div>
-            ))}
-          </div>
-        ) : activeVisualization === 'PDA' ? (
-          <div 
-            ref={visualizationRef}
-            className={`flex justify-center items-center ${visualizationHeight} bg-gray-50 dark:bg-gray-700 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 overflow-hidden`}
-          >
-            {selectedRegex === 1 ? (
-              // PDA_2 - Use the provided image
-              <img 
-                src="/images/PDA2_page-0001.png" 
-                alt="PDA visualization for (1+0)(1+0)*(11+00)(11+00)*(1+0)(0+1)(11*00*)((00)*+(11)*)(11+00)(11+00)*(1+0)*"
-                className="max-w-full max-h-full object-contain"
-              />
-            ) : (
-              // PDA_1 - Using pda.png image
-              <img 
-                src="/images/pda.png" 
-                alt="PDA visualization for (aa+bb)*(ab+ba)(aa+bb)*"
-                className="max-w-full max-h-full object-contain"
-              />
-            )}
-          </div>
-        ) : (
-          <div 
-            ref={visualizationRef}
-            className={`flex justify-center items-center ${visualizationHeight} bg-gray-50 dark:bg-gray-700 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 overflow-hidden`}
-          >
-            {dotGraph ? (
-              <GraphvizViewer dot={dotGraph} className="w-full h-full" />
-            ) : (
-              <p className="text-gray-500 dark:text-gray-400">Select a visualization type to begin</p>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const renderValidationSection = () => {
-    if (activeVisualization === 'DFA') {
-      return (
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200">
-              Validate Strings Against DFA
-            </h2>
-            
-            <div className="flex space-x-3 items-center">
-              <button
-                onClick={handleStepBackward}
-                disabled={simulatingIndex === null || currentStateIndex <= 0}
-                className="p-1.5 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Step backward"
-              >
-                <SkipBack size={16} />
-              </button>
-              
-              <button
-                onClick={handleTogglePlayPause}
-                disabled={simulatingIndex === null}
-                className="p-1.5 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title={isPaused ? "Play" : "Pause"}
-              >
-                {isPaused ? <Play size={16} /> : <Pause size={16} />}
-              </button>
-              
-              <button
-                onClick={handleStepForward}
-                disabled={simulatingIndex === null || !validationEntries[simulatingIndex]?.stateChecks || currentStateIndex >= (validationEntries[simulatingIndex]?.stateChecks?.length || 0) - 1}
-                className="p-1.5 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Step forward"
-              >
-                <SkipForward size={16} />
-              </button>
-              
-              {simulatingIndex !== null && (
-                <span className="text-xs text-gray-600 dark:text-gray-400 ml-2">
-                  Step {currentStateIndex + 1} of {validationEntries[simulatingIndex]?.stateChecks?.length || 0}
-                </span>
-              )}
-            </div>
-          </div>
-          
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-            {selectedRegex === 0
-              ? "Only 'a' and 'b' characters are allowed"
-              : "Only '0' and '1' characters are allowed"}
-          </p>
-
-          <div className="flex gap-6">
-            <div className="w-2/3">
-              <textarea
-                value={textareaValue}
-                onChange={handleTextareaChange}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    const cursorPosition = e.currentTarget.selectionStart;
-                    const currentValue = e.currentTarget.value;
-                    const newValue =
-                      currentValue.slice(0, cursorPosition) + '\n' +
-                      currentValue.slice(cursorPosition);
-                    setTextareaValue(newValue);
-                  }
-                }}
-                className="w-full h-40 p-4 font-mono bg-gray-50 dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:border-blue-400 text-gray-800 dark:text-gray-200"
-                placeholder={`Enter strings to validate (one per line)\nExample using ${selectedRegex === 0 ? "a,b" : "0,1"}`}
-              />
-
-              {simulatingIndex !== null && validationEntries[simulatingIndex]?.stateChecks && 
-                currentStateIndex >= (validationEntries[simulatingIndex]?.stateChecks?.length || 0) - 1 && (
-                <div className="mt-3 p-2 bg-green-50 dark:bg-green-900 border border-green-200 dark:border-green-700 rounded-md">
-                  <p className="text-sm text-green-800 dark:text-green-200 flex items-center">
-                    <CheckCircle2 size={16} className="mr-2" />
-                    Simulation complete! You can now input a new string or validate again.
-                  </p>
-                </div>
-              )}
-
-              <button
-                onClick={handleValidateAll}
-                className="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={!textareaValue.trim()}
-              >
-                Validate All
-              </button>
-            </div>
-
-            <div className="w-1/3 flex flex-col space-y-1">
-              {hasValidated && validationEntries.map((entry, idx) => (
-                <div key={idx} className="flex items-center justify-between bg-gray-50 dark:bg-gray-700 p-2 rounded">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm text-gray-800 dark:text-gray-200">{entry.input}</span>
-                    {entry.isValid !== null && (
-                      <span className={`font-bold ${entry.isValid ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                        {entry.isValid ? '✓' : '✗'}
-                      </span>
-                    )}
-                  </div>
-                  {entry.stateChecks && (
-                    <button
-                      onClick={() => handleSimulate(idx)}
-                      className="px-2 py-1 bg-gray-800 dark:bg-gray-600 text-white text-xs rounded hover:bg-gray-700 dark:hover:bg-gray-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Simulate
-                    </button>
-                  )}
-                </div>
-              ))}
-              {hasValidated && validationEntries.length === 0 && (
-                <div className="text-gray-500 text-sm italic text-center py-8">
-                  No validation results yet
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
-    return null;
   };
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <ErrorModal 
-        isOpen={errorModalOpen}
-        message={errorMessage}
-        onClose={() => setErrorModalOpen(false)}
-      />
-      <div className="space-y-8">
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8">
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-white mb-2">Regular Expression Validator</h1>
-          <p className="text-gray-600 dark:text-gray-300 mb-8">Test and validate strings against formal language patterns</p>
+    <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0B0F17]">
+      {/* HERO SECTION */}
+      <section className="border-b border-slate-200/80 dark:border-slate-800/80 overflow-hidden">
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-12">
+          {/* Left Editorial Column */}
+          <div className="lg:col-span-6 px-6 sm:px-10 lg:px-12 py-16 lg:py-24 flex flex-col justify-center">
+            <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs mb-7">
+              <span className="w-2 h-2 rounded-full bg-teal-500" />
+              <span className="font-mono text-[11px] font-medium tracking-wider uppercase text-slate-600 dark:text-slate-300">
+                DFA · NFA · ε-NFA · PDA · Regex Engine
+              </span>
+            </div>
 
-          <div className="mb-8">
-            <div className="grid grid-cols-12 gap-4 mb-4 bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
-              <div className="col-span-8 font-semibold text-gray-800 dark:text-white">Regular Expression</div>
-              <div className="col-span-4 grid grid-cols-3 gap-4">
-                <div className="text-center font-semibold text-gray-800 dark:text-white">DFA</div>
-                <div className="text-center font-semibold text-gray-800 dark:text-white">CFG</div>
-                <div className="text-center font-semibold text-gray-800 dark:text-white">PDA</div>
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-[-0.035em] text-slate-900 dark:text-white leading-[1.06] mb-6">
+              Craft formal machines.
+              <br />
+              <span className="text-teal-700 dark:text-teal-400">Trace every state.</span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl mb-8">
+              An interactive blueprint studio for automata theory. Draw states and curved
+              transitions directly on canvas, compile regular expressions to minimized DFAs,
+              and step through inputs one symbol at a time.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 mb-12">
+              <Link
+                to="/simulator"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold shadow-sm transition-colors"
+              >
+                <span>Start building</span>
+                <AppIcon icon={ArrowRight02Icon} size={16} />
+              </Link>
+              <a
+                href="#examples"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-200 text-sm font-semibold transition-colors"
+              >
+                <span>Browse examples</span>
+              </a>
+            </div>
+
+            {/* Clean factual workbench specs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-7 border-t border-slate-200/80 dark:border-slate-800/80">
+              <div>
+                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">4</div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
+                  Machine models
+                </div>
+              </div>
+              <div>
+                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">Regex</div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
+                  Live compiler
+                </div>
+              </div>
+              <div>
+                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">100%</div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
+                  Client-side
+                </div>
+              </div>
+              <div>
+                <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">Free</div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
+                  No sign-up
+                </div>
               </div>
             </div>
-            
-            {REGULAR_EXPRESSIONS.map((regex, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-4 mb-2">
-                <div 
-                  className={`col-span-8 p-2 rounded font-mono text-sm cursor-pointer ${
-                    selectedRegex === idx 
-                      ? 'bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700' 
-                      : 'bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600'
-                  } text-gray-800 dark:text-gray-200`}
+          </div>
+
+          {/* Right Live Interactive Blueprint Sandbox */}
+          <div className="lg:col-span-6 relative border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-slate-800/80 bg-blueprint-grid min-h-[430px] lg:min-h-[560px] flex flex-col justify-between p-5 sm:p-7">
+            {/* Subtle top bar inside hero preview */}
+            <div className="flex items-center justify-between gap-2 z-10">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 shadow-xs text-xs">
+                <span className="font-semibold text-slate-800 dark:text-slate-100">
+                  {HERO_DEMO_MACHINE.name}
+                </span>
+                <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                  DFA
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-md border border-slate-200/70 dark:border-slate-800">
+                Click any bit below to toggle
+              </span>
+            </div>
+
+            {/* Live SVG Automaton */}
+            <div className="flex-1 flex items-center justify-center my-2">
+              <AutomataCanvas
+                machine={HERO_DEMO_MACHINE}
+                activeStep={activeHeroStep}
+                readonly
+                viewBox="40 35 450 300"
+                className="w-full h-[300px] sm:h-[340px]"
+              />
+            </div>
+
+            {/* Live Interactive Dark Tape Control Bar */}
+            <div className="z-10 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#141722] text-white border border-slate-800 shadow-xl">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
                   onClick={() => {
-                    setSelectedRegex(idx);
-                    setActiveVisualization(null);
+                    if (safeHeroIdx >= heroSteps.length - 1) {
+                      setHeroStepIdx(0);
+                      setHeroPlaying(true);
+                    } else {
+                      setHeroPlaying((p) => !p);
+                    }
                   }}
+                  className="w-8 h-8 rounded-lg bg-teal-600 hover:bg-teal-500 flex items-center justify-center transition-colors"
+                  title={heroPlaying ? 'Pause' : 'Play'}
                 >
-                  <div className="whitespace-normal break-words">{regex}</div>
-                </div>
-                <div className="col-span-4 grid grid-cols-3 gap-4">
-                  <button
-                    onClick={() => handleVisualizationChange(activeVisualization === 'DFA' ? null : 'DFA')}
-                    disabled={selectedRegex !== idx}
-                    className={`flex justify-center items-center transition-colors ${
-                      selectedRegex !== idx 
-                        ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
-                        : activeVisualization === 'DFA'
-                          ? 'text-blue-600 dark:text-blue-400' 
-                          : 'text-gray-400 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400'
-                    }`}
-                  >
-                    <CircleDot size={20} />
-                  </button>
-                  <button
-                    onClick={() => handleVisualizationChange(activeVisualization === 'CFG' ? null : 'CFG')}
-                    disabled={selectedRegex !== idx}
-                    className={`flex justify-center items-center transition-colors ${
-                      selectedRegex !== idx 
-                        ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
-                        : activeVisualization === 'CFG'
-                          ? 'text-green-600 dark:text-green-400'
-                          : 'text-gray-400 dark:text-gray-500 hover:text-green-500 dark:hover:text-green-400'
-                    }`}
-                  >
-                    <CircleDot size={20} />
-                  </button>
-                  <button
-                    onClick={() => handleVisualizationChange(activeVisualization === 'PDA' ? null : 'PDA')}
-                    disabled={selectedRegex !== idx}
-                    className={`flex justify-center items-center transition-colors ${
-                      selectedRegex !== idx 
-                        ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
-                        : activeVisualization === 'PDA'
-                          ? 'text-purple-600 dark:text-purple-400'
-                          : 'text-gray-400 dark:text-gray-500 hover:text-purple-500 dark:hover:text-purple-400'
-                    }`}
-                  >
-                    <CircleDot size={20} />
-                  </button>
+                  <AppIcon icon={heroPlaying ? PauseIcon : PlayIcon} size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeroPlaying(false);
+                    setHeroStepIdx((i) => Math.min(i + 1, heroSteps.length - 1));
+                  }}
+                  disabled={safeHeroIdx >= heroSteps.length - 1}
+                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 flex items-center justify-center transition-colors"
+                  title="Step forward"
+                >
+                  <AppIcon icon={NextIcon} size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeroPlaying(false);
+                    setHeroStepIdx(0);
+                  }}
+                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition-colors"
+                  title="Reset"
+                >
+                  <AppIcon icon={RefreshIcon} size={14} />
+                </button>
+
+                <div className="flex items-center gap-1 ml-1">
+                  {heroInput.split('').map((bit, idx) => {
+                    const isHead = safeHeroIdx > 0 && idx === safeHeroIdx - 1;
+                    const status = activeHeroStep?.status;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => toggleBit(idx)}
+                        title="Click to flip bit"
+                        className={`w-7 h-7 rounded-md font-mono text-xs font-medium border transition-all ${
+                          isHead && status === 'accepted'
+                            ? 'bg-emerald-500 border-emerald-400 text-white scale-105'
+                            : isHead && status === 'rejected'
+                            ? 'bg-rose-500 border-rose-400 text-white scale-105'
+                            : isHead
+                            ? 'bg-teal-500 border-teal-400 text-white scale-105'
+                            : 'bg-slate-800/90 border-slate-700 text-slate-200 hover:border-teal-500/70'
+                        }`}
+                      >
+                        {bit}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+
+              <div className="flex items-center gap-3 ml-auto">
+                <span
+                  className={`font-mono text-[11px] font-medium ${
+                    activeHeroStep?.status === 'accepted'
+                      ? 'text-emerald-400'
+                      : activeHeroStep?.status === 'rejected'
+                      ? 'text-rose-400'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {activeHeroStep?.status === 'accepted'
+                    ? 'Accepted'
+                    : activeHeroStep?.status === 'rejected'
+                    ? 'Rejected'
+                    : `Step ${safeHeroIdx}/${Math.max(0, heroSteps.length - 1)}`}
+                </span>
+                <Link
+                  to="/simulator?demo=hero"
+                  className="text-xs font-semibold text-teal-400 hover:text-teal-300 inline-flex items-center gap-1"
+                >
+                  <span>Open in Studio</span>
+                  <AppIcon icon={ArrowRight02Icon} size={13} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-COLUMN ARCHITECTURAL FEATURE STRIP */}
+      <section className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0D121C]">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800/80">
+          {CORE_PILLARS.map((item) => (
+            <div key={item.code} className="p-7 lg:p-8 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-mono text-[11px] font-semibold tracking-widest text-teal-700 dark:text-teal-400">
+                    {item.code}
+                  </span>
+                  <AppIcon icon={item.icon} size={17} className="text-slate-400 dark:text-slate-500" />
+                </div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white mb-2">
+                  {item.title}
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {item.body}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* LIVE REGEX COMPILER PREVIEW BAND */}
+      <section className="py-16 lg:py-20 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-6 sm:p-9 shadow-xs grid lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-teal-700 dark:text-teal-400 uppercase tracking-wider">
+                <AppIcon icon={SparklesIcon} size={14} />
+                <span>Instant Regex Compiler</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Type a regular expression. Get a minimal DFA immediately.
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                Supports formal union (<code className="font-mono">+</code> or <code className="font-mono">|</code>),
+                Kleene star (<code className="font-mono">*</code>), optional (<code className="font-mono">?</code>),
+                grouping, and empty string (<code className="font-mono">ε</code> / <code className="font-mono">$</code>).
+                Inspect every generated state on the interactive canvas.
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {['(a+b)*aba', '(0+1)*01', '(aa+bb)(a+b)*', 'a?b*a'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setQuickRegex(preset)}
+                    className={`px-3 py-1 rounded-lg font-mono text-xs border transition-colors ${
+                      quickRegex === preset
+                        ? 'bg-teal-50 dark:bg-teal-950/70 border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-300'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 space-y-3">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                Try an expression
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={quickRegex}
+                  onChange={(e) => setQuickRegex(e.target.value)}
+                  placeholder="(a+b)*aba"
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                />
+                <button
+                  type="button"
+                  onClick={handleOpenQuickRegex}
+                  disabled={!quickPreview}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                >
+                  <span>Compile</span>
+                  <AppIcon icon={ArrowRight02Icon} size={15} />
+                </button>
+              </div>
+
+              {quickPreview ? (
+                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-medium">
+                    <AppIcon icon={CheckmarkCircle02Icon} size={15} />
+                    Valid expression
+                  </span>
+                  <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                    {quickPreview.states.length} min-DFA states · {quickPreview.transitions.length} edges
+                  </span>
+                </div>
+              ) : (
+                <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
+                  {quickValidation.error}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CURATED WORKED EXAMPLES */}
+      <section id="examples" className="py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <span className="font-mono text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
+                Worked Examples
+              </span>
+              <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
+                Six canonical machines, one click away.
+              </h2>
+            </div>
+            <Link
+              to="/simulator"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 dark:text-teal-400 hover:underline"
+            >
+              <span>Open blank canvas</span>
+              <AppIcon icon={ArrowRight02Icon} size={15} />
+            </Link>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {EXAMPLE_MACHINES.map((machine) => (
+              <Link
+                key={machine.id}
+                to={`/simulator?example=${machine.id}`}
+                className="group flex flex-col justify-between p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-md transition-all"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span
+                      className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold border ${TYPE_PILL[machine.type]}`}
+                    >
+                      {machine.type === 'eNFA' ? 'ε-NFA' : machine.type}
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {machine.states.length} states · {machine.transitions.length} edges
+                    </span>
+                  </div>
+
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors mb-2">
+                    {machine.name}
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {machine.description}
+                  </p>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                  <span className="font-mono text-slate-500 dark:text-slate-400">
+                    Input: <span className="text-slate-800 dark:text-slate-200">{machine.defaultInput}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform">
+                    <span>Inspect</span>
+                    <AppIcon icon={ArrowRight02Icon} size={14} />
+                  </span>
+                </div>
+              </Link>
             ))}
           </div>
         </div>
+      </section>
 
-        {renderVisualization()}
-        {renderValidationSection()}
-        
-        {!activeVisualization && (
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-12 text-center">
-            <div className="max-w-2xl mx-auto space-y-6">
-              <div className="flex justify-center">
-                <MousePointer className="h-16 w-16 text-indigo-500 dark:text-indigo-400 animate-bounce" />
+      {/* BOTTOM CALLOUT */}
+      <section className="pb-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-[#111520] text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 border border-slate-800">
+            <div className="max-w-xl">
+              <div className="inline-flex items-center gap-2 text-teal-400 font-mono text-xs uppercase tracking-widest mb-3">
+                <AppIcon icon={CheckListIcon} size={15} />
+                <span>Ready for class, labs & self-study</span>
               </div>
-              <h2 className="text-2xl font-semibold text-gray-800 dark:text-white">
-                Select a Visualization Type to Begin
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-3">
+                Design, verify, and export your next automaton in seconds.
               </h2>
-              <p className="text-gray-600 dark:text-gray-300">
-                Click on one of the visualization icons above to explore:
+              <p className="text-sm sm:text-base text-slate-400">
+                No installation, no paywall, and your machines stay right in your browser.
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-lg mx-auto">
-                <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-center">
-                  <CircleDot className="h-8 w-8 mx-auto mb-2 text-blue-500" />
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-200">DFA</p>
-                </div>
-                <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-center">
-                  <ArrowRight className="h-8 w-8 mx-auto mb-2 text-green-500" />
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-200">CFG</p>
-                </div>
-                <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-center">
-                  <X className="h-8 w-8 mx-auto mb-2 text-red-500" />
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-200">PDA</p>
-                </div>
-              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/simulator"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold text-sm transition-colors"
+              >
+                <span>Launch Studio</span>
+                <AppIcon icon={ArrowRight02Icon} size={16} />
+              </Link>
+              <Link
+                to="/learn"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-200 font-semibold text-sm transition-colors"
+              >
+                <span>Read Study Modules</span>
+              </Link>
             </div>
           </div>
-        )}
-        
-        <Testimonials />
-        <BuiltUsing />
-        <FAQ />
-      </div>
-    </main>
+        </div>
+      </section>
+    </div>
   );
 }
-
-export default Home;
