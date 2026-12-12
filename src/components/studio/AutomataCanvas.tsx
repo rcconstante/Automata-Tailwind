@@ -38,7 +38,20 @@ interface AutomataCanvasProps {
   svgRef?: React.RefObject<SVGSVGElement>;
   className?: string;
   viewBox?: string;
+  /** Optional walkthrough partition color bucket per stateId */
+  stateGroupMap?: Record<string, number>;
 }
+
+export const PARTITION_RING_COLORS = [
+  '#0F766E', // deep teal
+  '#0284C7', // sky
+  '#7C3AED', // violet
+  '#D97706', // amber
+  '#E11D48', // rose
+  '#059669', // emerald
+  '#4F46E5', // indigo
+  '#0891B2', // cyan
+];
 
 export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
   machine,
@@ -58,6 +71,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
   svgRef: externalSvgRef,
   className = '',
   viewBox,
+  stateGroupMap,
 }) => {
   const internalSvgRef = useRef<SVGSVGElement>(null);
   const svgRef = externalSvgRef ?? internalSvgRef;
@@ -746,6 +760,11 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             const isAcceptedFinal = isActive && simStatus === 'accepted';
             const isRejectedFinal = isActive && simStatus === 'rejected';
             const isDraftTarget = Boolean(edgeDraft && hoveredStateId === state.id);
+            const partitionGroup = stateGroupMap ? stateGroupMap[state.id] : undefined;
+            const partitionColor =
+              partitionGroup !== undefined
+                ? PARTITION_RING_COLORS[partitionGroup % PARTITION_RING_COLORS.length]
+                : undefined;
 
             return (
               <g
@@ -759,6 +778,36 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                 onMouseEnter={() => setHoveredStateId(state.id)}
                 onMouseLeave={() => setHoveredStateId((curr) => (curr === state.id ? null : curr))}
               >
+                {/* Minimization walkthrough partition color badge ring */}
+                {partitionColor && (
+                  <g className="pointer-events-none">
+                    <circle
+                      r={STATE_RADIUS + 6}
+                      fill={partitionColor}
+                      fillOpacity={0.14}
+                      stroke={partitionColor}
+                      strokeWidth={2.2}
+                    />
+                    <rect
+                      x={STATE_RADIUS - 4}
+                      y={-(STATE_RADIUS + 12)}
+                      width={22}
+                      height={14}
+                      rx={7}
+                      fill={partitionColor}
+                    />
+                    <text
+                      x={STATE_RADIUS + 7}
+                      y={-(STATE_RADIUS + 5)}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#FFFFFF"
+                      className="font-mono text-[8.5px] font-bold"
+                    >
+                      P{partitionGroup}
+                    </text>
+                  </g>
+                )}
                 {/* Edge draft snap highlight */}
                 {isDraftTarget && (
                   <circle

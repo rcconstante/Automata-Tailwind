@@ -39,6 +39,9 @@ import { Loader } from '../components/ui/loader';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
 import { TransitionTableDrawer } from '../components/studio/TransitionTableDrawer';
 import { LanguageOpsModal } from '../components/studio/LanguageOpsModal';
+import { WalkthroughOverlay } from '../components/studio/WalkthroughOverlay';
+import { CfgStudioView } from '../components/studio/CfgStudioView';
+import { convertPdaToCfg, formatCfgGrammar } from '../engine/cfgEngine';
 import { PlaybackSpeed, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
 import { TuringTapeBar } from '../components/studio/TuringTapeBar';
 import {
@@ -66,6 +69,12 @@ import {
   dfaToRegex,
   reverseAutomaton,
 } from '../engine/languageOpsEngine';
+import {
+  buildMinimizationWalkthrough,
+  buildSubsetWalkthrough,
+  buildThompsonWalkthrough,
+  WalkthroughSession,
+} from '../engine/walkthroughEngine';
 import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngine';
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
@@ -200,6 +209,10 @@ export default function Simulator() {
   const [langOpsModalOpen, setLangOpsModalOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [walkthrough, setWalkthrough] = useState<WalkthroughSession | null>(null);
+  const [walkthroughIdx, setWalkthroughIdx] = useState(0);
+  const [cfgOpen, setCfgOpen] = useState(false);
+  const [cfgSeed, setCfgSeed] = useState<{ source?: string; input?: string } | null>(null);
 
   // Undo / Redo history per active editing session
   const [undoStack, setUndoStack] = useState<AutomatonMachine[]>([]);
@@ -815,6 +828,43 @@ export default function Simulator() {
     }
   };
 
+  const startWalkthrough = useCallback(
+    (kind: 'thompson' | 'subset' | 'minimize', customRegex?: string) => {
+      setOpenConvertMenu(false);
+      setIsPlaying(false);
+      try {
+        const session =
+          kind === 'thompson'
+            ? buildThompsonWalkthrough(customRegex ?? inlineRegex)
+            : kind === 'subset'
+            ? buildSubsetWalkthrough(activeMachine)
+            : buildMinimizationWalkthrough(activeMachine);
+        setWalkthrough(session);
+        setWalkthroughIdx(0);
+        setTableOpen(false);
+        setTimeout(() => fitToView(session.frames[0]?.machine), 30);
+        playBuildSfx(sfxEnabled);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not launch walkthrough.');
+      }
+    },
+    [activeMachine, fitToView, inlineRegex, sfxEnabled, showToast]
+  );
+
+  const handleWalkthroughStepChange = useCallback(
+    (nextIdx: number) => {
+      if (!walkthrough) return;
+      setWalkthroughIdx(nextIdx);
+      setStepAnimKey((k) => k + 1);
+      playStepSfx(nextIdx + 1, sfxEnabled);
+      const frameMachine = walkthrough.frames[nextIdx]?.machine;
+      if (frameMachine) {
+        setTimeout(() => fitToView(frameMachine), 20);
+      }
+    },
+    [fitToView, sfxEnabled, walkthrough]
+  );
+
   const handleConvert = (
     action:
       | 'nfa-to-dfa'
@@ -934,6 +984,10 @@ export default function Simulator() {
       { id: 'rev-fa', group: 'Convert', label: 'Reverse Automaton (Lᴿ)', action: () => handleConvert('reverse') },
       { id: 'dfa-regex', group: 'Convert', label: 'Extract Regular Expression (DFA → RegEx)', action: () => handleConvert('dfa-to-regex') },
       { id: 'lang-ops', group: 'Convert', label: 'Equivalence Checker & Language Ops (∪, ∩, \\)', action: () => setLangOpsModalOpen(true) },
+      { id: 'wt-thompson', group: 'Walkthrough', label: "Step-by-Step: Thompson's Construction (Regex → ε-NFA)", action: () => startWalkthrough('thompson') },
+      { id: 'wt-subset', group: 'Walkthrough', label: 'Step-by-Step: Subset Construction (NFA → DFA)', action: () => startWalkthrough('subset') },
+      { id: 'wt-minimize', group: 'Walkthrough', label: 'Step-by-Step: DFA Minimization (Partitions)', action: () => startWalkthrough('minimize') },
+      { id: 'cfg-open', group: 'Build', label: 'Open Context-Free Grammar (CFG) & Parse Trees', action: () => { setCfgSeed(null); setCfgOpen(true); } },
       { id: 'moore-mealy', group: 'Convert', label: 'Convert Moore → Mealy Transducer', action: () => handleConvert('moore-to-mealy') },
       { id: 'mealy-moore', group: 'Convert', label: 'Convert Mealy → Moore Transducer', action: () => handleConvert('mealy-to-moore') },
       { id: 'layout', group: 'Canvas', label: 'Auto-Layout States', action: () => handleConvert('layout') },
@@ -1238,12 +1292,24 @@ export default function Simulator() {
                     {inlineRegexValid.error}
                   </p>
                 )}
+                {inlineRegexValid.valid && inlineRegex.trim() !== '' && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => startWalkthrough('thompson', inlineRegex)}
+                      className="text-[10.5px] font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                    >
+                      Step-by-step Thompson walkthrough →
+                    </button>
+                  </div>
+                )}
               </form>
             )}
           </div>
         </div>
 
-      {/* DEAD-CENTER FLOATING PLAYBACK BAR (Top-Center on Desktop >= 1024px, Bottom-Center above dock on Mobile/Tablet) */}
+      {/* DEAD-CENTER FLOATING PLAYBACK BAR (hidden while Walkthrough transport bar owns top-center) */}
+      {!walkthrough && (
       <div
         className="fixed left-1/2 -translate-x-1/2 bottom-[74px] lg:bottom-auto lg:top-3.5 z-20 w-[calc(100vw-1.5rem)] lg:w-auto flex justify-center"
         onMouseDown={(e) => e.stopPropagation()}
@@ -1312,6 +1378,25 @@ export default function Simulator() {
           />
         )}
       </div>
+      )}
+
+      {/* ANIMATED CONVERSION WALKTHROUGH OVERLAY */}
+      {walkthrough && (
+        <WalkthroughOverlay
+          session={walkthrough}
+          frameIndex={walkthroughIdx}
+          onFrameChange={handleWalkthroughStepChange}
+          onFinishOpenMachine={() => {
+            openMachineInNewTab(
+              walkthrough.finalMachine,
+              `Opened ${walkthrough.title} result (${walkthrough.finalMachine.states.length} states).`
+            );
+            setWalkthrough(null);
+            playAcceptSfx(sfxEnabled);
+          }}
+          onExit={() => setWalkthrough(null)}
+        />
+      )}
 
       {/* TOP-RIGHT UTILITY CONTROLS */}
       <div
@@ -1498,22 +1583,41 @@ export default function Simulator() {
 
       {/* MAIN FULL-VIEWPORT CANVAS */}
       <div ref={canvasWrapperRef} className="flex-1 w-full h-full">
-        <AutomataCanvas
-          machine={activeMachine}
-          onChange={updateActiveMachine}
-          activeStep={activeStep}
-          stepAnimKey={stepAnimKey}
-          animDurationMs={animDurationMs}
-          animDirection={animDirection}
-          onElementCreated={() => playPopSfx(sfxEnabled)}
-          tool={tool}
-          onToolReset={() => setTool('select')}
-          zoom={zoom}
-          pan={pan}
-          onZoomChange={setZoom}
-          onPanChange={setPan}
-          svgRef={svgRef}
-        />
+        {(() => {
+          const wtFrame = walkthrough?.frames[Math.min(walkthroughIdx, walkthrough.frames.length - 1)] ?? null;
+          const displayMachine = wtFrame ? wtFrame.machine : activeMachine;
+          const displayStep = wtFrame
+            ? {
+                stepIndex: wtFrame.stepIndex + 1,
+                symbolRead: null,
+                consumedSymbol: wtFrame.subsetTable?.activeSymbol || 'ε',
+                activeStateIds: wtFrame.highlightStateIds,
+                activeTransitionIds: wtFrame.highlightEdgeIds,
+                status: 'running' as const,
+                message: wtFrame.title,
+              }
+            : activeStep;
+          return (
+            <AutomataCanvas
+              machine={displayMachine}
+              onChange={wtFrame ? undefined : updateActiveMachine}
+              readonly={Boolean(wtFrame)}
+              activeStep={displayStep}
+              stepAnimKey={stepAnimKey}
+              animDurationMs={animDurationMs}
+              animDirection={animDirection}
+              stateGroupMap={wtFrame?.partitions?.stateGroupMap}
+              onElementCreated={() => playPopSfx(sfxEnabled)}
+              tool={tool}
+              onToolReset={() => setTool('select')}
+              zoom={zoom}
+              pan={pan}
+              onZoomChange={setZoom}
+              onPanChange={setPan}
+              svgRef={svgRef}
+            />
+          );
+        })()}
       </div>
 
       {/* FORMAL DEFINITION & TRANSITION TABLE DRAWER */}
@@ -1604,7 +1708,21 @@ export default function Simulator() {
         {/* Convert Dropdown (placed outside overflow-x-auto track so it never clips!) */}
         {openConvertMenu && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
-            {isTransducerType(activeMachine.type) ? (
+            {activeMachine.type === 'PDA' ? (
+              <button
+                onClick={() => {
+                  setOpenConvertMenu(false);
+                  const cfg = convertPdaToCfg(activeMachine);
+                  setCfgSeed({ source: formatCfgGrammar(cfg), input: inputString });
+                  setCfgOpen(true);
+                  playBuildSfx(sfxEnabled);
+                }}
+                className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-teal-700 dark:text-teal-300"
+              >
+                <div className="font-semibold">PDA → CFG</div>
+                <div className="text-[10px] text-slate-400">Extract Context-Free Grammar</div>
+              </button>
+            ) : isTransducerType(activeMachine.type) ? (
               <>
                 {activeMachine.type === 'Moore' ? (
                   <button
@@ -1626,13 +1744,23 @@ export default function Simulator() {
               </>
             ) : (
               <>
-                <button
-                  onClick={() => handleConvert('nfa-to-dfa')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="font-medium">NFA / ε-NFA → DFA</div>
-                  <div className="text-[10px] text-slate-400">Subset construction</div>
-                </button>
+                <div className="flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800 pr-2">
+                  <button
+                    onClick={() => handleConvert('nfa-to-dfa')}
+                    className="flex-1 text-left px-3.5 py-2 text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="font-medium">NFA / ε-NFA → DFA</div>
+                    <div className="text-[10px] text-slate-400">Subset construction</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startWalkthrough('subset')}
+                    className="px-2 py-1 rounded-md bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 font-mono text-[10px] font-semibold hover:bg-teal-100 dark:hover:bg-teal-900"
+                    title="Watch step-by-step subset table walkthrough"
+                  >
+                    Step
+                  </button>
+                </div>
                 <button
                   onClick={() => handleConvert('enfa-to-nfa')}
                   className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
@@ -1640,13 +1768,23 @@ export default function Simulator() {
                   <div className="font-medium">ε-NFA → NFA</div>
                   <div className="text-[10px] text-slate-400">Eliminate epsilon transitions</div>
                 </button>
-                <button
-                  onClick={() => handleConvert('minimize')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                >
-                  <div className="font-medium">Minimize DFA</div>
-                  <div className="text-[10px] text-slate-400">Merge equivalent states</div>
-                </button>
+                <div className="flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800 pr-2">
+                  <button
+                    onClick={() => handleConvert('minimize')}
+                    className="flex-1 text-left px-3.5 py-2 text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="font-medium">Minimize DFA</div>
+                    <div className="text-[10px] text-slate-400">Merge equivalent states</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startWalkthrough('minimize')}
+                    className="px-2 py-1 rounded-md bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 font-mono text-[10px] font-semibold hover:bg-teal-100 dark:hover:bg-teal-900"
+                    title="Watch step-by-step partition refinement walkthrough"
+                  >
+                    Step
+                  </button>
+                </div>
                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                 <button
                   onClick={() => handleConvert('complement')}
@@ -1736,6 +1874,15 @@ export default function Simulator() {
             icon={CodeIcon}
             label="Regex"
             onClick={() => setRegexModalOpen(true)}
+          />
+          <DockButton
+            icon={Layers01Icon}
+            label="CFG"
+            active={cfgOpen}
+            onClick={() => {
+              setCfgSeed(null);
+              setCfgOpen(true);
+            }}
           />
           <DockButton
             icon={BookOpen01Icon}
@@ -1864,6 +2011,20 @@ export default function Simulator() {
         onClose={() => setCmdOpen(false)}
         commands={commandItems}
       />
+
+      {/* CONTEXT-FREE GRAMMAR (CFG), CNF, CYK/EARLEY & D3-HIERARCHY PARSE TREE WORKBENCH */}
+      {cfgOpen && (
+        <CfgStudioView
+          initialSource={cfgSeed?.source}
+          initialInput={cfgSeed?.input}
+          onConvertToPda={(pda) => {
+            setCfgOpen(false);
+            openMachineInNewTab(pda, `Converted CFG → PDA (${pda.transitions.length} rules).`);
+            playBuildSfx(sfxEnabled);
+          }}
+          onClose={() => setCfgOpen(false)}
+        />
+      )}
     </div>
   );
 }
