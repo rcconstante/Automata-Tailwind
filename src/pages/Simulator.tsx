@@ -38,7 +38,9 @@ import { StoreBadges } from '../components/StoreBadges';
 import { Loader } from '../components/ui/loader';
 import { AutomataCanvas, CanvasTool } from '../components/studio/AutomataCanvas';
 import { TransitionTableDrawer } from '../components/studio/TransitionTableDrawer';
+import { LanguageOpsModal } from '../components/studio/LanguageOpsModal';
 import { PlaybackSpeed, RegexTargetType, TapeBar } from '../components/studio/TapeBar';
+import { TuringTapeBar } from '../components/studio/TuringTapeBar';
 import {
   BatchTestsModal,
   CommandItem,
@@ -59,6 +61,11 @@ import {
   convertMooreToMealy,
   isTransducerType,
 } from '../engine/transducerEngine';
+import {
+  complementDfa,
+  dfaToRegex,
+  reverseAutomaton,
+} from '../engine/languageOpsEngine';
 import { compileRegexToMachine, validateRegexSyntax } from '../engine/regexEngine';
 import { EXAMPLE_MACHINES, HERO_DEMO_MACHINE } from '../engine/examples';
 import { AutomatonMachine, MachineType } from '../engine/types';
@@ -190,6 +197,7 @@ export default function Simulator() {
   const [regexModalOpen, setRegexModalOpen] = useState(false);
   const [examplesModalOpen, setExamplesModalOpen] = useState(false);
   const [testsModalOpen, setTestsModalOpen] = useState(false);
+  const [langOpsModalOpen, setLangOpsModalOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
 
@@ -605,8 +613,10 @@ export default function Simulator() {
           symbols: ['0'],
           ...(type === 'PDA' ? { pop: 'ε', push: 'A' } : {}),
           ...(type === 'Mealy' ? { output: '1' } : {}),
+          ...(type === 'TM' ? { tmRules: [{ read: '0', write: '1', move: 'R' }] } : {}),
         },
       ],
+      ...(type === 'TM' ? { tapeCount: 1 as const, blankSymbol: '␣' } : {}),
     };
     setMachines((prev) => [blank, ...prev]);
     setActiveId(blank.id);
@@ -806,7 +816,16 @@ export default function Simulator() {
   };
 
   const handleConvert = (
-    action: 'nfa-to-dfa' | 'enfa-to-nfa' | 'minimize' | 'moore-to-mealy' | 'mealy-to-moore' | 'layout'
+    action:
+      | 'nfa-to-dfa'
+      | 'enfa-to-nfa'
+      | 'minimize'
+      | 'complement'
+      | 'reverse'
+      | 'dfa-to-regex'
+      | 'moore-to-mealy'
+      | 'mealy-to-moore'
+      | 'layout'
   ) => {
     setOpenConvertMenu(false);
     if (action === 'layout') {
@@ -838,6 +857,31 @@ export default function Simulator() {
     }
     if (activeMachine.type === 'PDA' || isTransducerType(activeMachine.type) || activeMachine.type === 'TM') {
       showToast('Finite automaton conversions apply to DFA, NFA, and ε-NFA.');
+      return;
+    }
+    if (action === 'complement') {
+      const res = complementDfa(activeMachine);
+      openMachineInNewTab(res, `Computed Complement ¬(${activeMachine.name}) (${res.states.length} states).`);
+      playBuildSfx(sfxEnabled);
+      return;
+    }
+    if (action === 'reverse') {
+      const res = reverseAutomaton(activeMachine);
+      openMachineInNewTab(res, `Computed Reversal (${activeMachine.name})ᴿ (${res.states.length} states).`);
+      playBuildSfx(sfxEnabled);
+      return;
+    }
+    if (action === 'dfa-to-regex') {
+      try {
+        const { regex } = dfaToRegex(activeMachine);
+        setInlineRegex(regex);
+        setRegexPanelOpen(true);
+        navigator.clipboard?.writeText(regex).catch(() => undefined);
+        playBuildSfx(sfxEnabled);
+        showToast(`Extracted RegEx: ${regex.length > 42 ? `${regex.slice(0, 42)}…` : regex}`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not extract regex.');
+      }
       return;
     }
     setCompilingLabel(
@@ -886,6 +930,10 @@ export default function Simulator() {
       { id: 'nfa-dfa', group: 'Convert', label: 'Convert NFA / ε-NFA → DFA (Subset Construction)', action: () => handleConvert('nfa-to-dfa') },
       { id: 'enfa-nfa', group: 'Convert', label: 'Eliminate ε-transitions (ε-NFA → NFA)', action: () => handleConvert('enfa-to-nfa') },
       { id: 'min-dfa', group: 'Convert', label: 'Minimize DFA (Partition Refinement)', action: () => handleConvert('minimize') },
+      { id: 'comp-dfa', group: 'Convert', label: 'Complement DFA (¬L)', action: () => handleConvert('complement') },
+      { id: 'rev-fa', group: 'Convert', label: 'Reverse Automaton (Lᴿ)', action: () => handleConvert('reverse') },
+      { id: 'dfa-regex', group: 'Convert', label: 'Extract Regular Expression (DFA → RegEx)', action: () => handleConvert('dfa-to-regex') },
+      { id: 'lang-ops', group: 'Convert', label: 'Equivalence Checker & Language Ops (∪, ∩, \\)', action: () => setLangOpsModalOpen(true) },
       { id: 'moore-mealy', group: 'Convert', label: 'Convert Moore → Mealy Transducer', action: () => handleConvert('moore-to-mealy') },
       { id: 'mealy-moore', group: 'Convert', label: 'Convert Mealy → Moore Transducer', action: () => handleConvert('mealy-to-moore') },
       { id: 'layout', group: 'Canvas', label: 'Auto-Layout States', action: () => handleConvert('layout') },
@@ -898,6 +946,7 @@ export default function Simulator() {
       { id: 'share', group: 'File', label: 'Copy Shareable Link', action: handleShareLink },
       { id: 'new-dfa', group: 'Workspace', label: 'New Blank DFA Tab', action: () => handleCreateBlank('DFA') },
       { id: 'new-pda', group: 'Workspace', label: 'New Blank PDA Tab', action: () => handleCreateBlank('PDA') },
+      { id: 'new-tm', group: 'Workspace', label: 'New Blank Turing Machine (TM) Tab', action: () => handleCreateBlank('TM') },
       { id: 'new-mealy', group: 'Workspace', label: 'New Blank Mealy Transducer Tab', action: () => handleCreateBlank('Mealy') },
       { id: 'new-moore', group: 'Workspace', label: 'New Blank Moore Transducer Tab', action: () => handleCreateBlank('Moore') },
       { id: 'theme', group: 'View', label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Canvas`, action: toggleTheme },
@@ -988,8 +1037,8 @@ export default function Simulator() {
             </button>
 
             {openTypeMenu && (
-              <div className="absolute left-0 top-full mt-2 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 z-50">
-                {(['DFA', 'NFA', 'eNFA', 'PDA', 'Mealy', 'Moore'] as MachineType[]).map((t) => (
+              <div className="absolute left-0 top-full mt-2 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 z-50">
+                {(['DFA', 'NFA', 'eNFA', 'PDA', 'TM', 'Mealy', 'Moore'] as MachineType[]).map((t) => (
                   <button
                     key={t}
                     onClick={() => {
@@ -1000,10 +1049,24 @@ export default function Simulator() {
                       const patchedTransitions =
                         t === 'Mealy'
                           ? activeMachine.transitions.map((e) => ({ ...e, output: e.output ?? '0' }))
+                          : t === 'TM'
+                          ? activeMachine.transitions.map((e) => ({
+                              ...e,
+                              tmRules: e.tmRules ?? [
+                                {
+                                  read: e.symbols[0] || '0',
+                                  write: e.symbols[0] || '0',
+                                  move: 'R' as const,
+                                },
+                              ],
+                            }))
                           : activeMachine.transitions;
                       updateActiveMachine({
                         ...activeMachine,
                         type: t,
+                        ...(t === 'TM'
+                          ? { tapeCount: activeMachine.tapeCount ?? 1, blankSymbol: activeMachine.blankSymbol ?? '␣' }
+                          : {}),
                         states: patchedStates,
                         transitions: patchedTransitions,
                       });
@@ -1015,7 +1078,7 @@ export default function Simulator() {
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    <span>{t === 'eNFA' ? 'ε-NFA' : t}</span>
+                    <span>{t === 'eNFA' ? 'ε-NFA' : t === 'TM' ? 'Turing Machine (TM)' : t}</span>
                     {activeMachine.type === t && <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />}
                   </button>
                 ))}
@@ -1185,31 +1248,69 @@ export default function Simulator() {
         className="fixed left-1/2 -translate-x-1/2 bottom-[74px] lg:bottom-auto lg:top-3.5 z-20 w-[calc(100vw-1.5rem)] lg:w-auto flex justify-center"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <TapeBar
-          machineType={activeMachine.type}
-          input={inputString}
-          onInputChange={(val) => {
-            setInputString(val);
-            setCurrentStepIdx(0);
-            setStepAnimKey(0);
-            setIsPlaying(false);
-          }}
-          currentStepIndex={safeStepIdx}
-          totalSteps={steps.length}
-          activeStep={activeStep}
-          isPlaying={isPlaying}
-          playbackSpeed={playbackSpeed}
-          onCycleSpeed={handleCycleSpeed}
-          onTogglePlay={handleTogglePlay}
-          onStepBack={handleStepBack}
-          onStepForward={handleStepForward}
-          onReset={handleResetSimulation}
-          onQuickCompileRegex={(pat, target) => {
-            setInlineRegex(pat);
-            setInlineRegexTarget(target);
-            handleCompileRegexAsync(pat, target);
-          }}
-        />
+        {activeMachine.type === 'TM' ? (
+          <TuringTapeBar
+            input={inputString}
+            onInputChange={(val) => {
+              setInputString(val);
+              setCurrentStepIdx(0);
+              setStepAnimKey(0);
+              setIsPlaying(false);
+            }}
+            tapeCount={activeMachine.tapeCount ?? 1}
+            onTapeCountChange={(count) => {
+              const blank = activeMachine.blankSymbol ?? '␣';
+              updateActiveMachine({
+                ...activeMachine,
+                tapeCount: count,
+                transitions: activeMachine.transitions.map((e) => {
+                  const base = e.tmRules ?? [{ read: e.symbols[0] || blank, write: e.symbols[0] || blank, move: 'R' as const }];
+                  const resized = Array.from({ length: count }, (_, idx) =>
+                    base[idx] ?? { read: blank, write: blank, move: 'S' as const }
+                  );
+                  return { ...e, tmRules: resized };
+                }),
+              });
+              showToast(`Switched to ${count}-Tape Turing Machine.`);
+            }}
+            currentStepIndex={safeStepIdx}
+            totalSteps={steps.length}
+            activeStep={activeStep}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            onCycleSpeed={handleCycleSpeed}
+            onTogglePlay={handleTogglePlay}
+            onStepBack={handleStepBack}
+            onStepForward={handleStepForward}
+            onReset={handleResetSimulation}
+          />
+        ) : (
+          <TapeBar
+            machineType={activeMachine.type}
+            input={inputString}
+            onInputChange={(val) => {
+              setInputString(val);
+              setCurrentStepIdx(0);
+              setStepAnimKey(0);
+              setIsPlaying(false);
+            }}
+            currentStepIndex={safeStepIdx}
+            totalSteps={steps.length}
+            activeStep={activeStep}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            onCycleSpeed={handleCycleSpeed}
+            onTogglePlay={handleTogglePlay}
+            onStepBack={handleStepBack}
+            onStepForward={handleStepForward}
+            onReset={handleResetSimulation}
+            onQuickCompileRegex={(pat, target) => {
+              setInlineRegex(pat);
+              setInlineRegexTarget(target);
+              handleCompileRegexAsync(pat, target);
+            }}
+          />
+        )}
       </div>
 
       {/* TOP-RIGHT UTILITY CONTROLS */}
@@ -1546,6 +1647,31 @@ export default function Simulator() {
                   <div className="font-medium">Minimize DFA</div>
                   <div className="text-[10px] text-slate-400">Merge equivalent states</div>
                 </button>
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <button
+                  onClick={() => handleConvert('complement')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">Complement (¬L)</div>
+                  <div className="text-[10px] text-slate-400">Totalize &amp; flip accept states</div>
+                </button>
+                <button
+                  onClick={() => handleConvert('dfa-to-regex')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <div className="font-medium">Extract RegEx (GNFA)</div>
+                  <div className="text-[10px] text-slate-400">State elimination to regex</div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenConvertMenu(false);
+                    setLangOpsModalOpen(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-teal-50/70 dark:hover:bg-teal-950/50 text-teal-700 dark:text-teal-300"
+                >
+                  <div className="font-semibold">Equivalence &amp; Algebra…</div>
+                  <div className="text-[10px] text-teal-600/80 dark:text-teal-400/80">L(A) ≟ L(B), ∪, ∩, \, Reverse</div>
+                </button>
               </>
             )}
             <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
@@ -1714,6 +1840,23 @@ export default function Simulator() {
           setCurrentStepIdx(0);
           setIsPlaying(true);
         }}
+      />
+
+      <LanguageOpsModal
+        open={langOpsModalOpen}
+        onClose={() => setLangOpsModalOpen(false)}
+        activeMachine={activeMachine}
+        workspaceMachines={machines}
+        onOpenMachine={(m, msg) => {
+          openMachineInNewTab(m, msg);
+          playBuildSfx(sfxEnabled);
+        }}
+        onTraceCounterexample={(str) => {
+          setInputString(str);
+          setCurrentStepIdx(0);
+          setIsPlaying(true);
+        }}
+        onNotify={showToast}
       />
 
       <CommandPaletteModal

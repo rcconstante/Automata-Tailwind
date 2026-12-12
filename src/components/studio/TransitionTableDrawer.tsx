@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { AutomatonMachine, SimulationStep } from '../../engine/types';
-import { EPSILON } from '../../engine/automataEngine';
+import { EPSILON, formatTransitionLabel } from '../../engine/automataEngine';
 import { AppIcon } from '../AppIcon';
 
 interface TransitionTableDrawerProps {
@@ -74,6 +74,8 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
             {machine.type === 'Mealy' || machine.type === 'Moore'
               ? `M = (Q, Σ, Δ, δ, λ, ${initialState?.label ?? 'q0'})`
+              : machine.type === 'TM'
+              ? `M = (Q, Σ, Γ, δ, ${initialState?.label ?? 'q0'}, ${machine.blankSymbol ?? '␣'}, F) · ${machine.tapeCount ?? 1}T`
               : `M = (Q, Σ, δ, ${initialState?.label ?? 'q0'}, F)`}
           </p>
         </div>
@@ -120,12 +122,14 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
 
       {/* Matrix / Rules Body */}
       <div className="flex-1 overflow-auto p-3">
-        {machine.type === 'PDA' ? (
+        {machine.type === 'PDA' || machine.type === 'TM' ? (
           <table className="w-full text-left border-collapse font-mono text-[11px]">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400">
                 <th className="py-1.5 px-2 font-semibold">From</th>
-                <th className="py-1.5 px-2 font-semibold">Read, Pop → Push</th>
+                <th className="py-1.5 px-2 font-semibold">
+                  {machine.type === 'TM' ? 'Read → Write, Move' : 'Read, Pop → Push'}
+                </th>
                 <th className="py-1.5 px-2 font-semibold">To</th>
               </tr>
             </thead>
@@ -145,7 +149,9 @@ export const TransitionTableDrawer: React.FC<TransitionTableDrawerProps> = ({
                   >
                     <td className="py-1.5 px-2">{from?.label ?? t.from}</td>
                     <td className="py-1.5 px-2">
-                      {t.symbols.join(', ')}, {t.pop || EPSILON} → {t.push || EPSILON}
+                      {machine.type === 'TM'
+                        ? formatTransitionLabel(t, 'TM')
+                        : `${t.symbols.join(', ')}, ${t.pop || EPSILON} → ${t.push || EPSILON}`}
                     </td>
                     <td className="py-1.5 px-2">{to?.label ?? t.to}</td>
                   </tr>

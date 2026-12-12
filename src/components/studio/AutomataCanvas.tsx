@@ -3,9 +3,12 @@ import {
   AutomatonMachine,
   SimulationStep,
   StateNode,
+  TapeDirection,
+  TMTapeRule,
   TransitionEdge,
 } from '../../engine/types';
 import { EPSILON, formatTransitionLabel, normalizeSymbol } from '../../engine/automataEngine';
+import { BLANK, getEdgeTmRules, normalizeTmSymbol } from '../../engine/turingEngine';
 import { computeEdgeGeometry, STATE_RADIUS } from './geometry';
 import {
   ArrowRight02Icon,
@@ -90,6 +93,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
   const [edgePopText, setEdgePopText] = useState('');
   const [edgePushText, setEdgePushText] = useState('');
   const [edgeOutputText, setEdgeOutputText] = useState('');
+  const [edgeTmRules, setEdgeTmRules] = useState<TMTapeRule[]>([]);
 
   // Clear selection if selected item disappeared (e.g. switched machine)
   useEffect(() => {
@@ -108,8 +112,11 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
       setEdgePopText(edge.pop ?? EPSILON);
       setEdgePushText(edge.push ?? EPSILON);
       setEdgeOutputText(edge.output ?? '0');
+      if (machine.type === 'TM') {
+        setEdgeTmRules(getEdgeTmRules(edge, machine.tapeCount ?? 1, machine.blankSymbol || BLANK));
+      }
     }
-  }, [selectedEdgeId, machine.transitions]);
+  }, [selectedEdgeId, machine.transitions, machine.type, machine.tapeCount, machine.blankSymbol]);
 
   // Delete key removes selected state or transition
   useEffect(() => {
@@ -203,6 +210,15 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
       symbols: [defaultSymbol],
       ...(machine.type === 'PDA' ? { pop: EPSILON, push: EPSILON } : {}),
       ...(machine.type === 'Mealy' ? { output: '0' } : {}),
+      ...(machine.type === 'TM'
+        ? {
+            tmRules: Array.from({ length: machine.tapeCount ?? 1 }, (_, i) => ({
+              read: i === 0 ? defaultSymbol : machine.blankSymbol || BLANK,
+              write: i === 0 ? defaultSymbol : machine.blankSymbol || BLANK,
+              move: 'R' as TapeDirection,
+            })),
+          }
+        : {}),
     };
 
     onChange({
@@ -246,6 +262,28 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
         if (patch.isInitial) return { ...s, isInitial: false };
         return s;
       }),
+    });
+  };
+
+  const commitTmRulesChange = (id: string, nextRules: TMTapeRule[]) => {
+    if (readonly || !onChange) return;
+    const blank = machine.blankSymbol || BLANK;
+    const normalized = nextRules.map((r) => ({
+      read: normalizeTmSymbol(r.read, blank),
+      write: normalizeTmSymbol(r.write, blank),
+      move: r.move,
+    }));
+    onChange({
+      ...machine,
+      transitions: machine.transitions.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              symbols: [normalized[0]?.read ?? blank],
+              tmRules: normalized,
+            }
+          : t
+      ),
     });
   };
 
@@ -842,7 +880,7 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                     }
                   />
 
-                  {/* Inner ring for accept states */}
+                  {/* Inner ring for accept states (or rose dashed ring for explicit TM reject states) */}
                   {state.isAccept && (
                     <circle
                       r={STATE_RADIUS - 5}
@@ -859,6 +897,15 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
                           ? 'stroke-sky-500'
                           : 'stroke-slate-400 dark:stroke-slate-500'
                       }
+                    />
+                  )}
+                  {machine.type === 'TM' && state.isReject && !state.isAccept && (
+                    <circle
+                      r={STATE_RADIUS - 5}
+                      fill="none"
+                      strokeWidth={1.5}
+                      strokeDasharray="3 2.5"
+                      className="stroke-rose-500 dark:stroke-rose-400"
                     />
                   )}
 
@@ -1093,7 +1140,12 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             </button>
             {machine.type !== 'Mealy' && machine.type !== 'Moore' && (
               <button
-                onClick={() => updateState(selectedState.id, { isAccept: !selectedState.isAccept })}
+                onClick={() =>
+                  updateState(selectedState.id, {
+                    isAccept: !selectedState.isAccept,
+                    ...(selectedState.isReject && !selectedState.isAccept ? { isReject: false } : {}),
+                  })
+                }
                 className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
                   selectedState.isAccept
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
@@ -1105,6 +1157,24 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
               </button>
             )}
           </div>
+
+          {machine.type === 'TM' && (
+            <button
+              onClick={() =>
+                updateState(selectedState.id, {
+                  isReject: !selectedState.isReject,
+                  ...(selectedState.isAccept && !selectedState.isReject ? { isAccept: false } : {}),
+                })
+              }
+              className={`w-full mb-2 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition-colors ${
+                selectedState.isReject
+                  ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              Halt Reject State
+            </button>
+          )}
 
           <button
             onClick={() => {
@@ -1152,36 +1222,127 @@ export const AutomataCanvas: React.FC<AutomataCanvasProps> = ({
             </button>
           </div>
 
-          <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-            Input symbol(s) <span className="opacity-70">(comma-separated)</span>
-          </label>
-          <div className="flex gap-1.5 mb-2">
-            <input
-              type="text"
-              value={edgeSymbolsText}
-              onChange={(e) => {
-                setEdgeSymbolsText(e.target.value);
-                commitEdgeChanges(selectedEdge.id, e.target.value, edgePopText, edgePushText);
-              }}
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
-              placeholder="0, 1"
-            />
-            {machine.type !== 'DFA' && machine.type !== 'Mealy' && machine.type !== 'Moore' && (
-              <button
-                onClick={() => {
-                  const next = edgeSymbolsText.trim()
-                    ? `${edgeSymbolsText}, ${EPSILON}`
-                    : EPSILON;
-                  setEdgeSymbolsText(next);
-                  commitEdgeChanges(selectedEdge.id, next, edgePopText, edgePushText, edgeOutputText);
-                }}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/50"
-                title="Insert epsilon (ε)"
-              >
-                ε
-              </button>
-            )}
-          </div>
+          {machine.type === 'TM' ? (
+            <div className="space-y-2">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                Per-tape rules <span className="font-mono">(␣ blank · * any)</span>
+              </div>
+              {edgeTmRules.map((rule, rIdx) => (
+                <div
+                  key={rIdx}
+                  className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-[10px] font-mono text-indigo-600 dark:text-indigo-300 font-semibold">
+                    <span>Tape {rIdx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = edgeTmRules.map((it, idx) =>
+                          idx === rIdx ? { ...it, read: BLANK, write: BLANK } : it
+                        );
+                        setEdgeTmRules(next);
+                        commitTmRulesChange(selectedEdge.id, next);
+                      }}
+                      className="text-[10px] text-slate-400 hover:text-teal-600"
+                    >
+                      Set ␣
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-center">
+                    <input
+                      type="text"
+                      value={rule.read}
+                      onChange={(e) => {
+                        const next = edgeTmRules.map((it, idx) =>
+                          idx === rIdx ? { ...it, read: e.target.value.slice(0, 2) } : it
+                        );
+                        setEdgeTmRules(next);
+                        commitTmRulesChange(selectedEdge.id, next);
+                      }}
+                      className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs text-center text-slate-900 dark:text-white"
+                      placeholder="Read"
+                      title="Read symbol"
+                    />
+                    <input
+                      type="text"
+                      value={rule.write}
+                      onChange={(e) => {
+                        const next = edgeTmRules.map((it, idx) =>
+                          idx === rIdx ? { ...it, write: e.target.value.slice(0, 2) } : it
+                        );
+                        setEdgeTmRules(next);
+                        commitTmRulesChange(selectedEdge.id, next);
+                      }}
+                      className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs text-center text-teal-700 dark:text-teal-300 font-semibold"
+                      placeholder="Write"
+                      title="Write symbol"
+                    />
+                    <div className="flex rounded border border-slate-200 dark:border-slate-700 overflow-hidden">
+                      {(['L', 'S', 'R'] as TapeDirection[]).map((dir) => (
+                        <button
+                          key={dir}
+                          type="button"
+                          onClick={() => {
+                            const next = edgeTmRules.map((it, idx) =>
+                              idx === rIdx ? { ...it, move: dir } : it
+                            );
+                            setEdgeTmRules(next);
+                            commitTmRulesChange(selectedEdge.id, next);
+                          }}
+                          className={`px-1.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+                            rule.move === dir
+                              ? 'bg-teal-600 text-white'
+                              : 'bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {dir}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                Input symbol(s) <span className="opacity-70">(comma-separated)</span>
+              </label>
+              <div className="flex gap-1.5 mb-2">
+                <input
+                  type="text"
+                  value={edgeSymbolsText}
+                  onChange={(e) => {
+                    setEdgeSymbolsText(e.target.value);
+                    commitEdgeChanges(
+                      selectedEdge.id,
+                      e.target.value,
+                      edgePopText,
+                      edgePushText,
+                      edgeOutputText
+                    );
+                  }}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  placeholder="0, 1"
+                />
+                {machine.type !== 'DFA' && machine.type !== 'Mealy' && machine.type !== 'Moore' && (
+                  <button
+                    onClick={() => {
+                      const next = edgeSymbolsText.trim()
+                        ? `${edgeSymbolsText}, ${EPSILON}`
+                        : EPSILON;
+                      setEdgeSymbolsText(next);
+                      commitEdgeChanges(selectedEdge.id, next, edgePopText, edgePushText, edgeOutputText);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/50"
+                    title="Insert epsilon (ε)"
+                  >
+                    ε
+                  </button>
+                )}
+              </div>
+            </>
+          )}
 
           {machine.type === 'Mealy' && (
             <div className="pt-1 border-t border-slate-100 dark:border-slate-800">

@@ -10,6 +10,10 @@ import {
   simulateTransducer,
   validateTransducerStructure,
 } from './transducerEngine';
+import {
+  simulateTuringMachine,
+  validateTuringMachineStructure,
+} from './turingEngine';
 
 export const EPSILON = 'ε';
 
@@ -99,6 +103,10 @@ export function simulateMachine(machine: AutomatonMachine, rawInput: string): Si
 
   if (isTransducerType(machine.type)) {
     return simulateTransducer(machine, rawInput);
+  }
+
+  if (machine.type === 'TM') {
+    return simulateTuringMachine(machine, rawInput);
   }
 
   const startIds = initialStates.map((s) => s.id);
@@ -376,6 +384,9 @@ export function runBatchTests(
 export function validateMachineStructure(machine: AutomatonMachine): string[] {
   if (isTransducerType(machine.type)) {
     return validateTransducerStructure(machine);
+  }
+  if (machine.type === 'TM') {
+    return validateTuringMachineStructure(machine);
   }
 
   const warnings: string[] = [];
