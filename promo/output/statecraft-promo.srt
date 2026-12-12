@@ -1,0 +1,44 @@
+1
+00:00:00,850 --> 00:00:02,150
+Build automata.
+
+2
+00:00:02,200 --> 00:00:03,800
+Watch them run.
+
+3
+00:00:07,300 --> 00:00:11,812
+Meet Statecraft, your visual studio for finite and pushdown automata.
+
+4
+00:00:12,350 --> 00:00:15,735
+Type any regex and build a clean graph in milliseconds.
+
+5
+00:00:16,200 --> 00:00:20,556
+Switch freely between DFA, NFA, and epsilon NFA.
+
+6
+00:00:20,606 --> 00:00:24,491
+Watch glowing tokens glide smoothly along every transition.
+
+7
+00:00:24,541 --> 00:00:27,606
+Pause, rewind, or step forward at your own pace.
+
+8
+00:00:28,450 --> 00:00:32,574
+Switch to dark studio to trace pushdown stacks and batch test suites.
+
+9
+00:00:34,250 --> 00:00:38,089
+Convert, export SVG, or copy a compact share link.
+
+10
+00:00:38,600 --> 00:00:40,900
+Statecraft. Start free in your browser.
+
+11
+00:00:40,950 --> 00:00:43,903
+Upgrade anytime on the App Store and Google Play.
+

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Statecraft — Promotional Film</title>
+<style>
+@font-face { font-family: Geist; font-weight: 100 900; font-style: normal; src: url(assets/fonts/Geist-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-style: normal; src: url(assets/fonts/GeistMono-latin.woff2) format('woff2'); }
+:root {
+  --bg: #ffffff;
+  --ink: #0f172a;
+  --ink2: #1e293b;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --surface: #f8fafc;
+  --teal: #0f766e;
+  --teal-bright: #14b8a6;
+  --teal-tint: #f0fdfa;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+canvas.gl { position: absolute; left: 0; top: 0; display: block; }
+#type { position: absolute; inset: 0; pointer-events: none; font-family: Geist, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+.blk { position: absolute; will-change: transform, opacity; }
+.blk.dark { color: #f8fafc; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 12px; height: 50px; padding: 0 22px 0 14px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  font: 600 22px/1 Geist; letter-spacing: -.01em; color: #334155; white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .05);
+}
+.blk.dark .eyebrow { background: rgba(15, 23, 42, .85); border-color: rgba(148, 163, 184, .22); color: #cbd5e1; }
+.eyebrow .rule { display: block; width: 24px; height: 24px; background: url(assets/brand/brand-icon-light.png) center/contain no-repeat; transform-origin: 50% 50%; }
+.blk.dark .eyebrow .rule { background-image: url(assets/brand/brand-icon-dark.png); }
+.eyebrow .rule.r2 { display: none; }
+.headline { font: 700 120px/1.02 Geist; letter-spacing: -.055em; white-space: nowrap; color: var(--ink); }
+.blk.dark .headline { color: #f8fafc; }
+.headline.xl { font-size: 162px; }
+.headline.top { font-size: 88px; letter-spacing: -.05em; }
+.line { display: block; overflow: hidden; padding: 0 .06em .14em; margin-bottom: -.14em; }
+.word { display: inline-block; will-change: transform; }
+.accent { color: var(--teal); position: relative; }
+.blk.dark .accent { color: #2dd4bf; }
+.accent svg { display: none; }
+.tagline { font: 520 50px/1.18 Geist; letter-spacing: -.03em; color: #475569; white-space: nowrap; }
+.blk.dark .tagline { color: #94a3b8; }
+.tagline .dot { color: var(--teal); }
+.pill {
+  display: inline-flex; align-items: center; gap: 14px; height: 82px; padding: 0 44px;
+  border-radius: 999px; font: 600 34px/1 Geist; letter-spacing: -.015em;
+  background: #020617; color: #fff; box-shadow: 0 14px 36px rgba(15, 23, 42, .22); white-space: nowrap;
+}
+.chapter {
+  display: flex; align-items: center; gap: 14px; height: 50px; padding: 0 22px 0 12px;
+  border-radius: 999px; background: rgba(255, 255, 255, .94); border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, .07); font: 600 20px/1 Geist; color: #334155; white-space: nowrap;
+}
+.chapter.dark { background: rgba(15, 23, 42, .88); border-color: rgba(148, 163, 184, .2); color: #e2e8f0; }
+.chapter .num {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--teal); color: #fff; font: 600 14px/1 'Geist Mono', monospace;
+}
+.chapter .bar { width: 112px; height: 3px; border-radius: 3px; background: #e2e8f0; overflow: hidden; }
+.chapter.dark .bar { background: rgba(148, 163, 184, .25); }
+.chapter .bar i { display: block; height: 100%; width: 100%; background: var(--teal); transform-origin: left center; }
+.chapter.dark .bar i { background: #2dd4bf; }
+.chip {
+  position: relative; display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px;
+  border-radius: 999px; background: #fff; border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .09); font: 600 21px/1 Geist; color: var(--ink); white-space: nowrap;
+}
+.chip.dark { background: rgba(15, 23, 42, .9); border-color: rgba(45, 212, 191, .3); color: #f1f5f9; }
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--teal-bright); display: block; }
+.foot { font: 540 25px/1 Geist; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
+
+/* Animated Cursor & Click Ripples */
+#cursor-layer { position: absolute; inset: 0; pointer-events: none; z-index: 20; overflow: hidden; }
+#cursor-el {
+  position: absolute; left: 0; top: 0; width: 42px; height: 42px;
+  transform-origin: 6px 4px; will-change: transform, opacity; opacity: 0;
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, .32));
+}
+.click-ring {
+  position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px;
+  border-radius: 50%; border: 3.5px solid #14b8a6; background: rgba(20, 184, 166, .16);
+  pointer-events: none; opacity: 0; will-change: transform, opacity;
+}
+#fade { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; z-index: 30; }
+</style>
+</head>
+<body>
+<div id="type"></div>
+<div id="cursor-layer">
+  <div id="click-ring-1" class="click-ring"></div>
+  <div id="click-ring-2" class="click-ring"></div>
+  <svg id="cursor-el" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M6.5 3.5L28.5 18.2L17.9 20.1L12.7 30.2L6.5 3.5Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+  </svg>
+</div>
+<div id="fade"></div>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

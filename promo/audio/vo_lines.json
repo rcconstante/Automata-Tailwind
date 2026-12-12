@@ -1,0 +1,79 @@
+{
+  "voices": {
+    "en": {
+      "engine": "kokoro",
+      "voice": "af_heart",
+      "speed": 1.02
+    }
+  },
+  "lines": [
+    {
+      "id": "hook_a",
+      "scene": "hook",
+      "at": 0.85,
+      "en": "Build automata."
+    },
+    {
+      "id": "hook_b",
+      "scene": "hook",
+      "at": 2.2,
+      "en": "Watch them run."
+    },
+    {
+      "id": "landing",
+      "scene": "landing",
+      "at": 1.3,
+      "en": "Meet Statecraft, your visual studio for finite and pushdown automata."
+    },
+    {
+      "id": "regex_a",
+      "scene": "regex",
+      "at": 0.35,
+      "en": "Type any regex and build a clean graph in milliseconds."
+    },
+    {
+      "id": "regex_b",
+      "scene": "regex",
+      "at": 4.2,
+      "en": "Switch freely between D F A, N F A, and epsilon N F A.",
+      "asr_en": "Switch freely between DFA, NFA, and epsilon NFA."
+    },
+    {
+      "id": "animate_a",
+      "scene": "animate",
+      "at": 0.35,
+      "en": "Watch glowing tokens glide smoothly along every transition."
+    },
+    {
+      "id": "animate_b",
+      "scene": "animate",
+      "at": 4.4,
+      "en": "Pause, rewind, or step forward at your own pace."
+    },
+    {
+      "id": "pda",
+      "scene": "pda",
+      "at": 0.45,
+      "en": "Switch to dark studio to trace pushdown stacks and batch test suites."
+    },
+    {
+      "id": "toolkit",
+      "scene": "toolkit",
+      "at": 0.25,
+      "en": "Convert, export S V G, or copy a compact share link.",
+      "asr_en": "Convert, export SVG, or copy a compact share link."
+    },
+    {
+      "id": "cta_a",
+      "scene": "cta",
+      "at": 0.6,
+      "en": "Statecraft. Start free in your browser."
+    },
+    {
+      "id": "cta_b",
+      "scene": "cta",
+      "at": 2.95,
+      "en": "Upgrade anytime on the App Store and Google Play."
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 /* Statecraft Service Worker — Static Asset & Font Caching */
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const STATIC_CACHE = `statecraft-static-${CACHE_VERSION}`;
 const FONT_CACHE = `statecraft-fonts-${CACHE_VERSION}`;
 const PRECACHE_URLS = [
@@ -10,7 +10,7 @@ const PRECACHE_URLS = [
   '/brand-logo-light.png',
   '/brand-logo-dark.png',
   '/brand-icon-light.png',
-  '/studio-preview.png',
+  '/videos/statecraft-promo-poster.jpg',
   '/manifest.webmanifest',
 ];
 
@@ -44,8 +44,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never cache Supabase or other API requests
-  if (url.hostname.endsWith('.supabase.co') || url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/')) {
+  // Never intercept Supabase API calls or streaming MP4 byte-range video requests
+  if (
+    url.hostname.endsWith('.supabase.co') ||
+    url.pathname.startsWith('/rest/') ||
+    url.pathname.startsWith('/auth/') ||
+    url.pathname.endsWith('.mp4')
+  ) {
     return;
   }
 

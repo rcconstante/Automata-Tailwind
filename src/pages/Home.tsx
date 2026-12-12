@@ -9,6 +9,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from '@/components/AppIcon';
 import { StoreBadges } from '@/components/StoreBadges';
+import { PromoPlayer } from '@/components/PromoPlayer';
 import { ProductPacks } from '@/components/ui/product-packs';
 import { useAccount } from '@/contexts/AccountContext';
 
@@ -53,19 +54,9 @@ export default function Home() {
           <StoreBadges variant="landing" className="mt-6" />
         </div>
 
-        {/* Clean Static Simulator Screenshot Showcase */}
+        {/* Autoplaying Promotional Film Showcase */}
         <div className="max-w-6xl mx-auto mt-12 sm:mt-16">
-          <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-slate-50 p-1.5 sm:p-2 shadow-[0_24px_70px_rgba(15,23,42,0.09)]">
-            <img
-              src="/studio-preview.png"
-              width={1440}
-              height={860}
-              fetchPriority="high"
-              decoding="async"
-              alt="Statecraft automata studio showing a 25-state minimized DFA compiled from a regular expression"
-              className="w-full h-auto rounded-xl sm:rounded-2xl block border border-slate-200/60"
-            />
-          </div>
+          <PromoPlayer />
         </div>
       </section>
 

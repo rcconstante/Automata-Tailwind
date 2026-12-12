@@ -1,0 +1,8 @@
+# Intermediate uncompressed audio stems, raw renders, and preview sheets (rebuilt by build.sh)
+audio/music/
+audio/sfx/
+audio/vo/
+audio/*.wav
+output/pic-*.mp4
+output/statecraft-promo.mp4
+previews/

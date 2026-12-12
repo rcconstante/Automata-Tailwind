@@ -19,7 +19,12 @@
 
 ---
 
-## Screenshots
+## Promotional Film & Screenshots
+
+### Official Product Promo (1080p · Kokoro TTS · 120 BPM Score · Foley SFX)
+Code-rendered in `promo/` using the Lemo-Opuscar pipeline (Three.js + DOM kinetic typography + animated cursor choreography + offline Kokoro `af_heart` narration + −14 LUFS loudness mastering) and embedded as a fast-loading autoplaying `<video>` right on the landing page (`public/videos/statecraft-promo.mp4`, 7.98 MB, `+faststart`, WebVTT captions).
+
+![Statecraft Promotional Film Poster](public/videos/statecraft-promo-poster.jpg)
 
 ### Interactive Automata Studio
 Full-viewport blueprint canvas with floating tape execution controls, contextual state/edge inspectors, and a spatial bottom dock.
