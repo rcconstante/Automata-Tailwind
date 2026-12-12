@@ -6,7 +6,21 @@ import {
   findShortestAcceptedString,
   minimizeDfa,
 } from './automataEngine';
+import { LRUCache } from '../lib/cache';
 import { AutomatonMachine, StateNode, TransitionEdge } from './types';
+
+const compiledRegexCache = new LRUCache<string, AutomatonMachine>(64);
+
+function cloneCompiledMachine(m: AutomatonMachine, customName?: string): AutomatonMachine {
+  return {
+    ...m,
+    id: `regex_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    name: customName || m.name,
+    states: m.states.map((s) => ({ ...s })),
+    transitions: m.transitions.map((t) => ({ ...t, symbols: [...t.symbols] })),
+    sampleTests: m.sampleTests ? m.sampleTests.map((t) => ({ ...t })) : undefined,
+  };
+}
 
 type RegexNode =
   | { kind: 'empty' }
@@ -143,6 +157,13 @@ export function compileRegexToMachine(
   targetType: 'DFA' | 'NFA' | 'eNFA' = 'DFA',
   customName?: string
 ): AutomatonMachine {
+  const normalizedRegex = regex.replace(/\s+/g, '');
+  const cacheKey = `${targetType}::${normalizedRegex}`;
+  const cached = compiledRegexCache.get(cacheKey);
+  if (cached) {
+    return cloneCompiledMachine(cached, customName);
+  }
+
   const ast = new RegexParser(regex).parse();
 
   let stateIdx = 0;
@@ -289,17 +310,21 @@ export function compileRegexToMachine(
     defaultInput: sampleInput,
   };
 
+  let result: AutomatonMachine;
   if (targetType === 'eNFA') {
     const laidOut = autoLayoutMachine(baseEnfa);
     const sample = findShortestAcceptedString(laidOut);
-    return { ...laidOut, defaultInput: sample ?? sampleInput };
-  }
-  if (targetType === 'NFA') {
+    result = { ...laidOut, defaultInput: sample ?? sampleInput };
+  } else if (targetType === 'NFA') {
     const nfa = convertEnfaToNfa(baseEnfa);
     const sample = findShortestAcceptedString(nfa);
-    return { ...nfa, name: customName || `Regex: ${regex}`, regex, defaultInput: sample ?? sampleInput };
+    result = { ...nfa, name: customName || `Regex: ${regex}`, regex, defaultInput: sample ?? sampleInput };
+  } else {
+    const dfa = minimizeDfa(convertNfaToDfa(baseEnfa));
+    const sample = findShortestAcceptedString(dfa);
+    result = { ...dfa, name: customName || `Regex: ${regex}`, regex, defaultInput: sample ?? sampleInput };
   }
-  const dfa = minimizeDfa(convertNfaToDfa(baseEnfa));
-  const sample = findShortestAcceptedString(dfa);
-  return { ...dfa, name: customName || `Regex: ${regex}`, regex, defaultInput: sample ?? sampleInput };
+
+  compiledRegexCache.set(cacheKey, result);
+  return cloneCompiledMachine(result, customName);
 }

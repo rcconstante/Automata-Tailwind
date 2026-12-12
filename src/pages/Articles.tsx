@@ -150,10 +150,10 @@ export default function Articles() {
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                   category === cat
-                    ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                    ? 'bg-slate-950 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
                 }`}
               >
                 {cat}

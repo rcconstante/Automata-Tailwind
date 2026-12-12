@@ -46,9 +46,9 @@ export default function Privacy() {
             </li>
             <li>
               <strong>Cookie consent &amp; optional web account</strong> (
-              <code>statecraft-cookie-consent-v1</code>, <code>statecraft-account-v1</code>): your
-              cookie preference and optional web account session used to link Pro upgrades from the
-              Apple App Store.
+              <code>statecraft-cookie-consent-v1</code>, <code>statecraft-account-v2</code>,{' '}
+              <code>statecraft-supabase-auth</code>): your cookie preference and optional
+              Supabase-backed account session used to link Pro upgrades from the Apple App Store.
             </li>
           </ul>
           <p>

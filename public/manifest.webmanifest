@@ -1,0 +1,21 @@
+{
+  "name": "Statecraft — Visual Automata Studio",
+  "short_name": "Statecraft",
+  "description": "Visual automata workbench for DFA, NFA, ε-NFA, PDA, and regular expressions.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

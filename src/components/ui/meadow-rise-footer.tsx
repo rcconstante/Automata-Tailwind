@@ -56,6 +56,7 @@ export type MeadowPreset = "auto" | MeadowTheme
 export interface MeadowLink {
   label: string
   href?: string
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void
 }
 
 export interface MeadowColumn {
@@ -77,6 +78,10 @@ export interface MeadowRiseFooterProps {
   name?: string
   /** Where the brand links to. */
   brandHref?: string
+  /** Optional SPA click handler for brand link. */
+  onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void
+  /** Hide the plain text name when `logo` is already a full wordmark lockup. */
+  hideBrandName?: boolean
   /** Replace the built-in petal mark. */
   logo?: React.ReactNode
   /** Headline. Wrap words in *asterisks* for the serif italic accent; "\n" breaks the line. */
@@ -84,7 +89,7 @@ export interface MeadowRiseFooterProps {
   /** The line under the headline. "" hides it. */
   subheading?: string
   /** The pill under the headline. null hides it. */
-  cta?: { label: string; href?: string } | null
+  cta?: { label: string; href?: string; onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void } | null
   /** The line under the brand. "" hides it. */
   tagline?: string
   /** Show the email signup. Defaults to true. */
@@ -256,7 +261,7 @@ const SOCIAL_NAMES: MeadowSocialNameMap = {
   youtube: "YouTube",
 }
 
-const SANS_STACK = '"Inter Tight", "Inter", "Inter Variable", "Geist", "Helvetica Neue", Arial, system-ui, sans-serif'
+const SANS_STACK = '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
 const SERIF_STACK = '"Instrument Serif", "Cormorant Garamond", "Playfair Display", "Iowan Old Style", "Palatino Linotype", Georgia, serif'
 
 // #region scene
@@ -949,7 +954,7 @@ const MRF_CSS = `
   height: 260px;
   margin: -130px 0 0 -130px;
   border-radius: 50%;
-  background: var(--mrf-ground);
+  background: #0f766e;
   transform: scale(0);
   transition: transform 650ms cubic-bezier(.16, 1, .3, 1);
 }
@@ -961,16 +966,16 @@ const MRF_CSS = `
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--mrf-ground);
+  background: var(--mrf-pill-ink);
   color: var(--mrf-pill);
   overflow: hidden;
   transition: background 450ms ease, color 450ms ease;
 }
 .mrf-cta-arrow svg { grid-area: 1 / 1; transition: transform 520ms cubic-bezier(.65, 0, .25, 1); }
 .mrf-cta-arrow .mrf-a2 { transform: translate(-150%, 150%); }
-.mrf-cta:hover, .mrf-cta:focus-visible { color: var(--mrf-text); }
+.mrf-cta:hover, .mrf-cta:focus-visible { color: #ffffff; }
 .mrf-cta:hover::before, .mrf-cta:focus-visible::before { transform: scale(1); }
-.mrf-cta:hover .mrf-cta-arrow, .mrf-cta:focus-visible .mrf-cta-arrow { background: var(--mrf-pill); color: var(--mrf-ground); }
+.mrf-cta:hover .mrf-cta-arrow, .mrf-cta:focus-visible .mrf-cta-arrow { background: #ffffff; color: #0f766e; }
 .mrf-cta:hover .mrf-a1, .mrf-cta:focus-visible .mrf-a1 { transform: translate(150%, -150%); }
 .mrf-cta:hover .mrf-a2, .mrf-cta:focus-visible .mrf-a2 { transform: none; }
 .mrf-cta:focus-visible { outline: 2px solid var(--mrf-ink); outline-offset: 3px; }
@@ -1273,6 +1278,8 @@ const MRF_CSS = `
 export default function MeadowRiseFooter({
   name = "Serenica",
   brandHref = "#",
+  onBrandClick,
+  hideBrandName = false,
   logo,
   heading,
   subheading = "Confidential, compassionate support is just one click away.",
@@ -1817,7 +1824,13 @@ export default function MeadowRiseFooter({
         ) : null}
         {cta ? (
           <div className="mrf-cta-wrap mrf-r" style={{ "--d": 1300 } as React.CSSProperties}>
-            <a className="mrf-cta" href={cta.href || "#"} onPointerMove={onCtaMove} onPointerLeave={onCtaLeave}>
+            <a
+              className="mrf-cta"
+              href={cta.href || "#"}
+              onClick={cta.onClick}
+              onPointerMove={onCtaMove}
+              onPointerLeave={onCtaLeave}
+            >
               <span>{cta.label}</span>
               <span className="mrf-cta-arrow">
                 <Arrow className="mrf-a1" />
@@ -1845,9 +1858,14 @@ export default function MeadowRiseFooter({
         <div className="mrf-wrap">
           <div className="mrf-grid">
             <div className="mrf-brand">
-              <a className="mrf-logo mrf-r" href={brandHref} style={{ "--d": 1250 } as React.CSSProperties}>
+              <a
+                className="mrf-logo mrf-r"
+                href={brandHref}
+                onClick={onBrandClick}
+                style={{ "--d": 1250 } as React.CSSProperties}
+              >
                 {logo ?? <PetalMark />}
-                <span>{name}</span>
+                {!hideBrandName && <span>{name}</span>}
               </a>
               {tagline ? (
                 <p className="mrf-tag mrf-r" style={{ "--d": 1380 } as React.CSSProperties}>
@@ -1908,7 +1926,7 @@ export default function MeadowRiseFooter({
                   <ul>
                     {col.links.map((l, li) => (
                       <li key={l.label + li} className="mrf-r" style={{ "--d": 1380 + ci * 90 + li * 55 } as React.CSSProperties}>
-                        <a className="mrf-link" href={l.href || "#"}>
+                        <a className="mrf-link" href={l.href || "#"} onClick={l.onClick}>
                           {l.label}
                         </a>
                       </li>
@@ -1950,7 +1968,7 @@ export default function MeadowRiseFooter({
               <ul className="mrf-legal mrf-r" style={{ "--d": 1800 } as React.CSSProperties}>
                 {legal.map((l, i) => (
                   <li key={l.label + i}>
-                    <a className="mrf-link" href={l.href || "#"}>
+                    <a className="mrf-link" href={l.href || "#"} onClick={l.onClick}>
                       {l.label}
                     </a>
                   </li>

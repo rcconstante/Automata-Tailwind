@@ -19,9 +19,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   inverted = false,
   className = '',
 }) => {
-  const strokePrimary = inverted ? '#eef1e6' : 'currentColor';
-  const nodeFill = inverted ? '#253019' : 'var(--brand-node-fill, #ffffff)';
-  const accentRing = inverted ? '#5eead4' : '#0f766e';
+  const strokePrimary = inverted ? '#f1f5f9' : 'currentColor';
+  const nodeFill = inverted ? '#0b181c' : 'var(--brand-node-fill, #ffffff)';
+  const accentRing = inverted ? '#2dd4bf' : '#0f766e';
   const accentDot = inverted ? '#99f6e4' : '#14b8a6';
 
   if (variant === 'icon') {
@@ -32,7 +32,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         viewBox="0 0 64 64"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className={`shrink-0 text-slate-900 dark:text-white ${className}`}
+        className={`shrink-0 text-slate-950 dark:text-white ${className}`}
         aria-label="Statecraft"
       >
         <path d="M17.5 36 A18 18 0 0 1 28 17.5" stroke={strokePrimary} strokeWidth="3.2" strokeLinecap="round" />
@@ -59,11 +59,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       viewBox="0 0 196 40"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`shrink-0 select-none text-slate-900 dark:text-white ${className}`}
+      className={`shrink-0 select-none text-slate-950 dark:text-white ${className}`}
       role="img"
       aria-label="Statecraft"
     >
-      {/* Emblem scaled cleanly into 36x36 on the left */}
       <g transform="translate(2, 2) scale(0.5625)">
         <path d="M17.5 36 A18 18 0 0 1 28 17.5" stroke={strokePrimary} strokeWidth="3.4" strokeLinecap="round" />
         <path d="M24.2 15.8 L29.6 17.2 L26.8 21.8 Z" fill={strokePrimary} />
@@ -78,7 +77,6 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <circle cx="35.5" cy="17.5" r="2.4" fill={accentDot} />
       </g>
 
-      {/* Unified custom-kerned Space Grotesk wordmark */}
       <text
         x="44"
         y="27.5"

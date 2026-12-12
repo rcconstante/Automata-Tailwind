@@ -11,13 +11,20 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('statecraft-theme');
-    return (savedTheme === 'dark' || savedTheme === 'light') ? savedTheme : 'light';
+    try {
+      const savedTheme = localStorage.getItem('statecraft-theme');
+      return savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light';
+    } catch {
+      return 'light';
+    }
   });
 
   useEffect(() => {
-    localStorage.setItem('statecraft-theme', theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('statecraft-theme', theme);
+    } catch {
+      // ignore storage errors
+    }
   }, [theme]);
 
   const toggleTheme = () => {
