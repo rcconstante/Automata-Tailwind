@@ -250,12 +250,52 @@ function simulatePDA(
   let bestConfig: PDAConfig = initialConfig;
   let acceptingConfig: PDAConfig | null = null;
   let iterations = 0;
-  const MAX_ITERATIONS = 1500;
+  const MAX_ITERATIONS = 8000;
+  const MAX_TRACE_LEN = Math.max(40, symbols.length * 6 + 20);
+
+  // Collect multi-character stack symbols declared by `pop` (or space-separated `push`) so single-char pushes like "aSb" still split per character
+  const multiCharStackSyms = Array.from(
+    new Set(
+      machine.transitions
+        .flatMap((t) => [
+          t.pop ?? '',
+          ...(t.push && /\s/.test(t.push.trim()) ? t.push.trim().split(/\s+/) : []),
+        ])
+        .map((s) => s.trim())
+        .filter((s) => s.length > 1 && !isEpsilonSymbol(s))
+    )
+  ).sort((a, b) => b.length - a.length);
+
+  const tokenizePush = (raw: string): string[] => {
+    const trimmed = raw.trim();
+    if (isEpsilonSymbol(trimmed)) return [];
+    if (/\s/.test(trimmed)) return trimmed.split(/\s+/).filter(Boolean);
+    if (multiCharStackSyms.length === 0) return trimmed.split('');
+    const out: string[] = [];
+    let pos = 0;
+    while (pos < trimmed.length) {
+      let matched: string | null = null;
+      for (const sym of multiCharStackSyms) {
+        if (trimmed.startsWith(sym, pos)) {
+          matched = sym;
+          break;
+        }
+      }
+      if (matched) {
+        out.push(matched);
+        pos += matched.length;
+      } else {
+        out.push(trimmed[pos]);
+        pos += 1;
+      }
+    }
+    return out;
+  };
 
   while (queue.length > 0 && iterations < MAX_ITERATIONS) {
     iterations++;
     const cfg = queue.shift()!;
-    const key = `${cfg.stateId}|${cfg.index}|${cfg.stack.join('')}`;
+    const key = `${cfg.stateId}|${cfg.index}|${cfg.stack.join('\u001F')}`;
     if (visited.has(key)) continue;
     visited.add(key);
 
@@ -268,7 +308,7 @@ function simulatePDA(
       break;
     }
 
-    if (cfg.trace.length > symbols.length + 25) continue;
+    if (cfg.trace.length > MAX_TRACE_LEN) continue;
 
     const outgoing = machine.transitions.filter((t) => t.from === cfg.stateId);
     const currentChar = cfg.index < symbols.length ? symbols[cfg.index] : null;
@@ -291,8 +331,9 @@ function simulatePDA(
         const pushSym = t.push ? t.push.trim() : EPSILON;
         if (!isEpsilonSymbol(pushSym)) {
           // Push right-to-left so leftmost symbol is on top
-          for (let k = pushSym.length - 1; k >= 0; k--) {
-            nextStack.push(pushSym[k]);
+          const tokensToPush = tokenizePush(pushSym);
+          for (let k = tokensToPush.length - 1; k >= 0; k--) {
+            nextStack.push(tokensToPush[k]);
           }
         }
 
@@ -576,8 +617,9 @@ export function convertEnfaToNfa(machine: AutomatonMachine): AutomatonMachine {
  */
 export function convertNfaToDfa(machine: AutomatonMachine): AutomatonMachine {
   const alphabet = getAlphabet(machine);
-  const initial = machine.states.find((s) => s.isInitial) ?? machine.states[0];
-  if (!initial) return machine;
+  const initials = machine.states.filter((s) => s.isInitial);
+  const startIds = initials.length > 0 ? initials.map((s) => s.id) : machine.states[0] ? [machine.states[0].id] : [];
+  if (startIds.length === 0) return machine;
 
   // Pre-index epsilon and symbol transitions for O(1) lookup
   const epsAdj = new Map<string, string[]>();
@@ -639,9 +681,9 @@ export function convertNfaToDfa(machine: AutomatonMachine): AutomatonMachine {
   };
 
   const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
-  const startClosure = setClosure([initial.id]);
+  const startClosure = setClosure(startIds);
 
-  const keyOf = (ids: string[]) => ids.join(',');
+  const keyOf = (ids: string[]) => ids.join('\u001F');
   const subsetToId = new Map<string, string>();
   const dfaStates: StateNode[] = [];
   const dfaEdgeMap = new Map<string, Set<string>>();
@@ -765,16 +807,17 @@ export function minimizeDfa(machine: AutomatonMachine): AutomatonMachine {
     }
   }
 
-  // 2. Partition refinement
+  // 2. Partition refinement (include a virtual trap state so partial transitions & explicit dead traps merge cleanly)
+  const VIRTUAL_DEAD = '__VIRTUAL_DEAD__';
   const accepting = states.filter((s) => s.isAccept).map((s) => s.id);
-  const nonAccepting = states.filter((s) => !s.isAccept).map((s) => s.id);
+  const nonAccepting = [...states.filter((s) => !s.isAccept).map((s) => s.id), VIRTUAL_DEAD];
   let partitions: string[][] = [];
   if (accepting.length > 0) partitions.push(accepting);
   if (nonAccepting.length > 0) partitions.push(nonAccepting);
 
   const getGroupIndex = (stateId: string | undefined, parts: string[][]) => {
-    if (!stateId) return -1;
-    return parts.findIndex((g) => g.includes(stateId));
+    const resolved = stateId ?? VIRTUAL_DEAD;
+    return parts.findIndex((g) => g.includes(resolved));
   };
 
   let changed = true;
@@ -789,7 +832,9 @@ export function minimizeDfa(machine: AutomatonMachine): AutomatonMachine {
       const buckets = new Map<string, string[]>();
       for (const sid of group) {
         const signature = alphabet
-          .map((sym) => getGroupIndex(transLookup.get(`${sid}|${sym}`), partitions))
+          .map((sym) =>
+            getGroupIndex(sid === VIRTUAL_DEAD ? VIRTUAL_DEAD : transLookup.get(`${sid}|${sym}`), partitions)
+          )
           .join(',');
         if (!buckets.has(signature)) buckets.set(signature, []);
         buckets.get(signature)!.push(sid);
@@ -799,6 +844,11 @@ export function minimizeDfa(machine: AutomatonMachine): AutomatonMachine {
     }
     partitions = nextPartitions;
   }
+
+  // Strip the synthetic virtual dead marker from partitions (keeping real dead states only if they are initial or merged with real states)
+  partitions = partitions
+    .map((g) => g.filter((id) => id !== VIRTUAL_DEAD))
+    .filter((g) => g.length > 0);
 
   // Ensure initial state's group is q0
   const initGroupIdx = partitions.findIndex((g) => g.includes(initial.id));
@@ -1103,11 +1153,12 @@ export function findShortestAcceptedString(machine: AutomatonMachine): string | 
   if (!initial) return null;
 
   const acceptSet = new Set(machine.states.filter((s) => s.isAccept).map((s) => s.id));
-  const visited = new Set<string>([initial.id]);
-  const queue: { id: string; word: string }[] = [{ id: initial.id, word: '' }];
+  const startClosure = computeEpsilonClosure([initial.id], machine.transitions).states;
+  const visited = new Set<string>(startClosure.map((id) => `${id}|0`));
+  const queue: { id: string; word: string }[] = startClosure.map((id) => ({ id, word: '' }));
 
   // Prefer a non-empty accepted string if available, falling back to empty string
-  let emptyAccepted = acceptSet.has(initial.id);
+  const emptyAccepted = startClosure.some((id) => acceptSet.has(id));
 
   while (queue.length > 0) {
     const cur = queue.shift()!;
@@ -1119,11 +1170,16 @@ export function findShortestAcceptedString(machine: AutomatonMachine): string | 
     for (const t of machine.transitions) {
       if (t.from !== cur.id) continue;
       for (const sym of t.symbols) {
-        const nextWord = isEpsilonSymbol(sym) ? cur.word : cur.word + sym;
+        const isEps = isEpsilonSymbol(sym);
+        const nextWord = isEps ? cur.word : cur.word + sym;
         const visitKey = `${t.to}|${nextWord.length === 0 ? '0' : '1'}`;
         if (!visited.has(visitKey)) {
           visited.add(visitKey);
-          queue.push({ id: t.to, word: nextWord });
+          if (isEps) {
+            queue.unshift({ id: t.to, word: nextWord });
+          } else {
+            queue.push({ id: t.to, word: nextWord });
+          }
         }
       }
     }

@@ -173,13 +173,15 @@ export function complementDfa(
   return autoLayoutMachine(minimizeDfa(flipped));
 }
 
+let revUniqueSeq = 0;
+
 /**
  * Reversal of a regular automaton: Lᴿ = { wᴿ | w ∈ L }.
  */
 export function reverseAutomaton(machine: AutomatonMachine): AutomatonMachine {
   const initials = machine.states.filter((s) => s.isInitial);
   const accepts = machine.states.filter((s) => s.isAccept);
-  const startId = `rev_start_${Date.now()}`;
+  const startId = `rev_start_${Date.now()}_${++revUniqueSeq}`;
 
   const states: StateNode[] = [
     { id: startId, label: 'q_rev', x: 140, y: 260, isInitial: true, isAccept: false },
@@ -500,13 +502,39 @@ function splitTopUnion(e: ReExpr): string[] {
   return parts;
 }
 
+function isWholeStar(part: string): boolean {
+  if (!part.endsWith('*') || part.length < 2) return false;
+  const base = part.slice(0, -1);
+  if (base.length === 1 && base !== '(' && base !== ')') return true;
+  if (base.startsWith('(') && base.endsWith(')')) {
+    let depth = 0;
+    for (let i = 0; i < base.length; i++) {
+      if (base[i] === '(') depth++;
+      else if (base[i] === ')') depth--;
+      if (depth === 0 && i < base.length - 1) return false;
+    }
+    return depth === 0;
+  }
+  return false;
+}
+
 function reUnion(a: ReExpr | null, b: ReExpr | null): ReExpr | null {
   if (!a) return b;
   if (!b) return a;
   if (a.text === b.text) return a;
   const set = new Set<string>([...splitTopUnion(a), ...splitTopUnion(b)]);
+  // Simplify ε + R* = R* only when a top-level union member is strictly a whole Kleene star
+  if (set.has(EPSILON) && set.size > 1) {
+    const hasStar = Array.from(set).some(isWholeStar);
+    if (hasStar) set.delete(EPSILON);
+  }
   const list = Array.from(set);
-  if (list.length === 1) return { text: list[0], prec: a.prec };
+  if (list.length === 1) {
+    const only = list[0];
+    const prec: ReExpr['prec'] =
+      only === a.text ? a.prec : only === b.text ? b.prec : isWholeStar(only) ? 3 : 2;
+    return { text: only, prec };
+  }
   return { text: list.join('+'), prec: 1 };
 }
 
@@ -520,6 +548,17 @@ function reConcat(a: ReExpr | null, b: ReExpr | null): ReExpr | null {
 function reStar(a: ReExpr | null): ReExpr {
   if (!a || a.text === EPSILON) return RE_EPS;
   if (a.prec === 3) return a; // (R*)* = R*
+  if (a.prec === 1) {
+    const parts = splitTopUnion(a).filter((p) => p !== EPSILON);
+    if (parts.length === 0) return RE_EPS;
+    if (parts.length === 1) {
+      const only = parts[0];
+      if (isWholeStar(only)) return { text: only, prec: 3 };
+      const isAtom = only.length === 1 || isWholeStar(`${only}*`);
+      return { text: isAtom ? `${only}*` : `(${only})*`, prec: 3 };
+    }
+    return { text: `(${parts.join('+')})*`, prec: 3 };
+  }
   return { text: `${wrap(a, 4)}*`, prec: 3 };
 }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDataTransferHorizontalIcon,
   Cancel01Icon,
@@ -55,6 +55,10 @@ export const LanguageOpsModal: React.FC<LanguageOpsModalProps> = ({
   const [selectedPeerId, setSelectedPeerId] = useState<string>(peerMachines[0]?.id ?? '');
   const [compareRegex, setCompareRegex] = useState<string>(activeMachine.regex || '(a+b)*aba(a+b)*');
   const [extractedRegex, setExtractedRegex] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExtractedRegex(null);
+  }, [activeMachine.id, open]);
 
   const isRegular = isRegularFiniteAutomaton(activeMachine.type);
 

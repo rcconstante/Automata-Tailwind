@@ -783,23 +783,67 @@ export function runEarley(grammar: CfgGrammar, rawInput: string, maxTrees = 5): 
   let nodeSeq = 0;
 
   if (accepted) {
-    const makeEpsNode = (sym: string, at: number): ParseTreeNode => ({
-      id: `e_${++nodeSeq}`,
-      symbol: sym,
-      isTerminal: false,
-      spanStart: at,
-      spanEnd: at,
-      children: [
-        {
+    // Build a true shortest nullable derivation tree for symbol `sym` (never skipping indirect A -> B -> ε chains!)
+    const buildNullableTree = (
+      sym: string,
+      at: number,
+      seen: Set<string> = new Set()
+    ): ParseTreeNode => {
+      const rules = prodsByLhs.get(sym) ?? [];
+      // Prefer direct A -> ε if present
+      if (rules.some((r) => r.rhs.length === 0) || seen.has(sym)) {
+        return {
           id: `e_${++nodeSeq}`,
-          symbol: EPSILON,
-          isTerminal: true,
+          symbol: sym,
+          isTerminal: false,
           spanStart: at,
           spanEnd: at,
-          children: [],
-        },
-      ],
-    });
+          children: [
+            {
+              id: `e_${++nodeSeq}`,
+              symbol: EPSILON,
+              isTerminal: true,
+              spanStart: at,
+              spanEnd: at,
+              children: [],
+            },
+          ],
+        };
+      }
+      // Otherwise pick a nullable production A -> B1 ... Bk without cycling
+      const nextSeen = new Set(seen);
+      nextSeen.add(sym);
+      const nullableRule = rules.find(
+        (r) => r.rhs.length > 0 && r.rhs.every((s) => nullable.has(s) && !nextSeen.has(s))
+      );
+      if (!nullableRule) {
+        return {
+          id: `e_${++nodeSeq}`,
+          symbol: sym,
+          isTerminal: false,
+          spanStart: at,
+          spanEnd: at,
+          children: [
+            {
+              id: `e_${++nodeSeq}`,
+              symbol: EPSILON,
+              isTerminal: true,
+              spanStart: at,
+              spanEnd: at,
+              children: [],
+            },
+          ],
+        };
+      }
+      return {
+        id: `e_${++nodeSeq}`,
+        symbol: sym,
+        isTerminal: false,
+        spanStart: at,
+        spanEnd: at,
+        children: nullableRule.rhs.map((childSym) => buildNullableTree(childSym, at, nextSeen)),
+      };
+    };
 
     // Reconstruct child lists for an EarleyItem using backpointers with cycle protection
     const expandItem = (
@@ -851,8 +895,16 @@ export function runEarley(grammar: CfgGrammar, rawInput: string, maxTrees = 5): 
       if (item.dot === 0) return [[]];
       const out: ParseTreeNode[][] = [];
 
+      // If a real `complete` backpointer exists for the same (prev, end) zero-width span, prefer it over the `nullable` fast-advance shortcut
+      const completedZeroWidthPrev = new Set(
+        item.bps
+          .filter((b) => b.kind === 'complete' && b.child && b.child.origin === b.child.end)
+          .map((b) => b.prev)
+      );
+
       for (const bp of item.bps) {
         if (out.length >= budget) break;
+        if (bp.kind === 'nullable' && completedZeroWidthPrev.has(bp.prev)) continue;
         const prefixes = collectChildren(bp.prev, visiting, budget - out.length);
         if (bp.kind === 'scan') {
           for (const pref of prefixes) {
@@ -872,7 +924,7 @@ export function runEarley(grammar: CfgGrammar, rawInput: string, maxTrees = 5): 
         } else if (bp.kind === 'nullable') {
           for (const pref of prefixes) {
             if (out.length >= budget) break;
-            out.push([...pref, makeEpsNode(bp.symbol!, item.end)]);
+            out.push([...pref, buildNullableTree(bp.symbol!, item.end)]);
           }
         } else if (bp.kind === 'complete' && bp.child) {
           const subTrees = expandItem(bp.child, visiting, budget - out.length);
@@ -940,8 +992,9 @@ export function convertCfgToPda(grammar: CfgGrammar, defaultInput = ''): Automat
 
   let tid = 1;
   for (const p of grammar.productions) {
-    // Push RHS so leftmost symbol lands on top of stack (Statecraft's PDA reverses multi-char push onto stack top)
-    const pushStr = p.rhs.length === 0 ? EPSILON : p.rhs.join('');
+    // Push RHS so leftmost symbol lands on top of stack; use space separator if any symbol is multi-char
+    const needsSpace = p.rhs.some((sym) => sym.length > 1);
+    const pushStr = p.rhs.length === 0 ? EPSILON : p.rhs.join(needsSpace ? ' ' : '');
     transitions.push({
       id: `cp_rule_${tid++}`,
       from: 'q_loop',
@@ -984,8 +1037,9 @@ export function convertCfgToPda(grammar: CfgGrammar, defaultInput = ''): Automat
 }
 
 /**
- * Convert a Pushdown Automaton into an equivalent Context-Free Grammar via standard
- * triple-variable A_{p,q} construction, followed by generating/reachable pruning for readability.
+ * Convert a Pushdown Automaton into an equivalent Context-Free Grammar via Sipser's standard-form
+ * normalization (splitting replace & multi-symbol push edges into atomic push-1 / pop-1 steps)
+ * followed by the triple-variable A_{p,q} construction and useless-symbol pruning.
  */
 export function convertPdaToCfg(pda: AutomatonMachine): CfgGrammar {
   const startState = pda.states.find((s) => s.isInitial) ?? pda.states[0];
@@ -994,10 +1048,116 @@ export function convertPdaToCfg(pda: AutomatonMachine): CfgGrammar {
     return buildGrammarMeta('S', []);
   }
 
-  const labelOf = (id: string) => pda.states.find((s) => s.id === id)?.label ?? id;
-  const varName = (p: string, q: string) => `A_${labelOf(p)}_${labelOf(q)}`;
+  // Collect multi-character stack symbols declared by `pop` (or space-separated `push`) so single-char pushes like "aSb" still split per character
+  const multiCharSyms = Array.from(
+    new Set(
+      pda.transitions
+        .flatMap((t) => [
+          t.pop ?? '',
+          ...(t.push && /\s/.test(t.push.trim()) ? t.push.trim().split(/\s+/) : []),
+        ])
+        .map((s) => s.trim())
+        .filter((s) => s.length > 1 && !isEpsilonSymbol(s))
+    )
+  ).sort((a, b) => b.length - a.length);
 
-  const stateIds = pda.states.map((s) => s.id);
+  const tokenizePush = (raw: string): string[] => {
+    const trimmed = raw.trim();
+    if (isEpsilonSymbol(trimmed)) return [];
+    if (/\s/.test(trimmed)) return trimmed.split(/\s+/).filter(Boolean);
+    if (multiCharSyms.length === 0) return trimmed.split('');
+    const out: string[] = [];
+    let pos = 0;
+    while (pos < trimmed.length) {
+      let matched: string | null = null;
+      for (const sym of multiCharSyms) {
+        if (trimmed.startsWith(sym, pos)) {
+          matched = sym;
+          break;
+        }
+      }
+      if (matched) {
+        out.push(matched);
+        pos += matched.length;
+      } else {
+        out.push(trimmed[pos]);
+        pos += 1;
+      }
+    }
+    return out;
+  };
+
+  interface NormEdge {
+    from: string;
+    to: string;
+    sym: string; // EPSILON or terminal
+    pop: string; // EPSILON or single stack symbol
+    push: string; // EPSILON or single stack symbol
+  }
+
+  const labelById = new Map<string, string>();
+  for (const s of pda.states) labelById.set(s.id, s.label);
+  const stateIds: string[] = pda.states.map((s) => s.id);
+  let auxCounter = 0;
+  const addAuxState = (): string => {
+    const id = `__aux_${++auxCounter}`;
+    stateIds.push(id);
+    labelById.set(id, `m${auxCounter}`);
+    return id;
+  };
+
+  const normEdges: NormEdge[] = [];
+  for (const t of pda.transitions) {
+    const popRaw = (t.pop ?? EPSILON).trim();
+    const hasPop = !isEpsilonSymbol(popRaw);
+    const pushTokens = tokenizePush(t.push ?? EPSILON);
+
+    for (const rawSym of t.symbols) {
+      const sym = isEpsilonSymbol(rawSym) ? EPSILON : rawSym;
+
+      // Special bottom-of-stack sentinel check ($ -> $) preserves empty stack above $
+      if (popRaw === '$' && pushTokens.length === 1 && pushTokens[0] === '$') {
+        normEdges.push({ from: t.from, to: t.to, sym, pop: EPSILON, push: EPSILON });
+        continue;
+      }
+
+      if (!hasPop && pushTokens.length === 0) {
+        normEdges.push({ from: t.from, to: t.to, sym, pop: EPSILON, push: EPSILON });
+      } else if (hasPop && pushTokens.length === 0) {
+        normEdges.push({ from: t.from, to: t.to, sym, pop: popRaw, push: EPSILON });
+      } else if (!hasPop && pushTokens.length === 1) {
+        normEdges.push({ from: t.from, to: t.to, sym, pop: EPSILON, push: pushTokens[0] });
+      } else {
+        // Decompose replace (pop + push) and multi-symbol push (pushed right-to-left onto stack)
+        let curState = t.from;
+        let curSym = sym;
+
+        if (hasPop) {
+          const mid = addAuxState();
+          normEdges.push({ from: curState, to: mid, sym: curSym, pop: popRaw, push: EPSILON });
+          curState = mid;
+          curSym = EPSILON;
+        }
+
+        // Push right-to-left so pushTokens[0] ends up on top of the stack
+        for (let k = pushTokens.length - 1; k >= 0; k--) {
+          const isLast = k === 0;
+          const nextState = isLast ? t.to : addAuxState();
+          normEdges.push({
+            from: curState,
+            to: nextState,
+            sym: curSym,
+            pop: EPSILON,
+            push: pushTokens[k],
+          });
+          curState = nextState;
+          curSym = EPSILON;
+        }
+      }
+    }
+  }
+
+  const varName = (p: string, q: string) => `A_${labelById.get(p) ?? p}_${labelById.get(q) ?? q}`;
   const prods: CfgProduction[] = [];
 
   // S -> A_{q0, q_acc} for every accept state
@@ -1010,49 +1170,43 @@ export function convertPdaToCfg(pda: AutomatonMachine): CfgGrammar {
     prods.push({ lhs: varName(p, p), rhs: [] });
   }
 
-  // Transitive split rules: A_{p, q} -> A_{p, r} A_{r, q}
-  for (const p of stateIds) {
-    for (const q of stateIds) {
-      for (const r of stateIds) {
-        if (r === p || r === q) continue;
-        prods.push({ lhs: varName(p, q), rhs: [varName(p, r), varName(r, q)] });
-      }
-    }
-  }
-
-  // Match push/pop pairs and direct no-stack transitions
-  const pushEdges = pda.transitions.filter(
-    (t) => isEpsilonSymbol(t.pop ?? EPSILON) && !isEpsilonSymbol(t.push ?? EPSILON)
-  );
-  const popEdges = pda.transitions.filter(
-    (t) => !isEpsilonSymbol(t.pop ?? EPSILON) && isEpsilonSymbol(t.push ?? EPSILON)
-  );
-  const noopEdges = pda.transitions.filter(
-    (t) =>
-      (isEpsilonSymbol(t.pop ?? EPSILON) && isEpsilonSymbol(t.push ?? EPSILON)) ||
-      (t.pop === '$' && t.push === '$')
-  );
+  // Classify atomic normalized edges
+  const pushEdges = normEdges.filter((e) => e.pop === EPSILON && e.push !== EPSILON);
+  const popEdges = normEdges.filter((e) => e.pop !== EPSILON && e.push === EPSILON);
+  const noopEdges = normEdges.filter((e) => e.pop === EPSILON && e.push === EPSILON);
 
   for (const e of noopEdges) {
-    for (const sym of e.symbols) {
-      prods.push({
-        lhs: varName(e.from, e.to),
-        rhs: isEpsilonSymbol(sym) ? [] : [sym],
-      });
-    }
+    prods.push({
+      lhs: varName(e.from, e.to),
+      rhs: e.sym === EPSILON ? [] : [e.sym],
+    });
   }
 
   for (const pu of pushEdges) {
     for (const po of popEdges) {
-      if ((pu.push ?? '').trim() !== (po.pop ?? '').trim()) continue;
-      for (const sIn of pu.symbols) {
-        for (const sOut of po.symbols) {
-          const rhs: string[] = [];
-          if (!isEpsilonSymbol(sIn)) rhs.push(sIn);
-          rhs.push(varName(pu.to, po.from));
-          if (!isEpsilonSymbol(sOut)) rhs.push(sOut);
-          prods.push({ lhs: varName(pu.from, po.to), rhs });
-        }
+      if (pu.push !== po.pop) continue;
+      const rhs: string[] = [];
+      if (pu.sym !== EPSILON) rhs.push(pu.sym);
+      rhs.push(varName(pu.to, po.from));
+      if (po.sym !== EPSILON) rhs.push(po.sym);
+      prods.push({ lhs: varName(pu.from, po.to), rhs });
+    }
+  }
+
+  // Transitive split rules: A_{p, q} -> A_{p, r} A_{r, q}
+  // Include r === p (or r === q) whenever A_{r, r} has non-empty productions so balanced loops at p or q compose cleanly!
+  const hasNonTrivialSelfLoop = new Set<string>();
+  for (const pr of prods) {
+    if (pr.rhs.length > 0 && pr.lhs.startsWith('A_')) {
+      hasNonTrivialSelfLoop.add(pr.lhs);
+    }
+  }
+  for (const p of stateIds) {
+    for (const q of stateIds) {
+      for (const r of stateIds) {
+        if (r === p && !hasNonTrivialSelfLoop.has(varName(p, p))) continue;
+        if (r === q && !hasNonTrivialSelfLoop.has(varName(q, q))) continue;
+        prods.push({ lhs: varName(p, q), rhs: [varName(p, r), varName(r, q)] });
       }
     }
   }

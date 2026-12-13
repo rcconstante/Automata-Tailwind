@@ -118,10 +118,10 @@ export function simulateTuringMachine(
   const tapes: Map<number, string>[] = Array.from({ length: tapeCount }, () => new Map());
   const heads: number[] = Array.from({ length: tapeCount }, () => 0);
 
-  const cleanedInput = rawInput.replace(/\s+/g, '');
+  const cleanedInput = rawInput.trim();
   for (let i = 0; i < cleanedInput.length; i++) {
     const ch = cleanedInput[i];
-    if (ch !== blank && ch !== '_') {
+    if (ch !== blank && ch !== '_' && ch !== ' ') {
       tapes[0].set(i, ch);
     }
   }
@@ -211,7 +211,21 @@ export function simulateTuringMachine(
     }
 
     const nextState = stateById.get(bestEdge.to);
-    if (!nextState) break;
+    if (!nextState) {
+      steps.push({
+        stepIndex: step,
+        symbolRead: underHeads[0],
+        consumedSymbol: underHeads[0],
+        activeStateIds: [currentState.id],
+        activeTransitionIds: [],
+        tapes: makeSnapshots(),
+        outputSoFar: extractTapeString(tapes[0], blank),
+        status: 'rejected',
+        haltedReason: 'no-transition',
+        message: 'Halted — target state missing.',
+      });
+      return steps;
+    }
 
     // Apply tape writes and head moves
     const ruleSummary: string[] = [];

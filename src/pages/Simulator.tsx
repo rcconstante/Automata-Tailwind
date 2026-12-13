@@ -136,7 +136,11 @@ function cloneMachine(m: AutomatonMachine, overrideId?: string): AutomatonMachin
     ...m,
     id: overrideId ?? `m_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     states: m.states.map((s) => ({ ...s })),
-    transitions: m.transitions.map((t) => ({ ...t, symbols: [...t.symbols] })),
+    transitions: m.transitions.map((t) => ({
+      ...t,
+      symbols: [...t.symbols],
+      ...(t.tmRules ? { tmRules: t.tmRules.map((r) => ({ ...r })) } : {}),
+    })),
     sampleTests: m.sampleTests ? m.sampleTests.map((t) => ({ ...t })) : undefined,
   };
 }
@@ -923,7 +927,11 @@ export default function Simulator() {
     }
     if (action === 'dfa-to-regex') {
       try {
-        const { regex } = dfaToRegex(activeMachine);
+        const { regex, isEmptyLanguage } = dfaToRegex(activeMachine);
+        if (isEmptyLanguage) {
+          showToast('Language is empty (∅) — no strings are accepted.');
+          return;
+        }
         setInlineRegex(regex);
         setRegexPanelOpen(true);
         navigator.clipboard?.writeText(regex).catch(() => undefined);
@@ -1708,7 +1716,11 @@ export default function Simulator() {
         {/* Convert Dropdown (placed outside overflow-x-auto track so it never clips!) */}
         {openConvertMenu && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1.5 text-xs z-50">
-            {activeMachine.type === 'PDA' ? (
+            {activeMachine.type === 'TM' ? (
+              <div className="px-3.5 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+                Use <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">1T / 2T / 3T</span> in the top tape bar to switch Turing Machine tapes.
+              </div>
+            ) : activeMachine.type === 'PDA' ? (
               <button
                 onClick={() => {
                   setOpenConvertMenu(false);

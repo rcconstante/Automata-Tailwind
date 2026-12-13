@@ -123,7 +123,7 @@ export const TuringTapeBar: React.FC<TuringTapeBarProps> = ({
             ref={inputRef}
             type="text"
             value={input}
-            onChange={(e) => onInputChange(e.target.value.replace(/\s+/g, ''))}
+            onChange={(e) => onInputChange(e.target.value)}
             onBlur={() => setEditing(false)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === 'Escape') setEditing(false);

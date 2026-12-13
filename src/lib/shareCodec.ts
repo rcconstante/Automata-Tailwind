@@ -69,6 +69,8 @@ function isUnmodifiedRegexMachine(machine: AutomatonMachine): boolean {
     ) {
       return false;
     }
+    const idToIdxFresh = new Map(fresh.states.map((s, i) => [s.id, i]));
+    const idToIdxCur = new Map(machine.states.map((s, i) => [s.id, i]));
     for (let i = 0; i < fresh.states.length; i++) {
       if (
         fresh.states[i].label !== machine.states[i].label ||
@@ -77,6 +79,14 @@ function isUnmodifiedRegexMachine(machine: AutomatonMachine): boolean {
       ) {
         return false;
       }
+    }
+    const edgeSig = (edges: TransitionEdge[], idMap: Map<string, number>) =>
+      edges
+        .map((e) => `${idMap.get(e.from)}->${idMap.get(e.to)}:${[...e.symbols].sort().join(',')}`)
+        .sort()
+        .join('|');
+    if (edgeSig(fresh.transitions, idToIdxFresh) !== edgeSig(machine.transitions, idToIdxCur)) {
+      return false;
     }
     return true;
   } catch {

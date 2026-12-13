@@ -355,8 +355,10 @@ export function buildSubsetWalkthrough(source: AutomatonMachine): WalkthroughSes
   const alphabet = getAlphabet(source);
   const labelById = new Map(source.states.map((s) => [s.id, s.label]));
   const acceptSet = new Set(source.states.filter((s) => s.isAccept).map((s) => s.id));
-  const initial = source.states.find((s) => s.isInitial) ?? source.states[0];
-  if (!initial) throw new Error('Source automaton has no states.');
+  const initials = source.states.filter((s) => s.isInitial);
+  const startIds = initials.length > 0 ? initials.map((s) => s.id) : source.states[0] ? [source.states[0].id] : [];
+  if (startIds.length === 0) throw new Error('Source automaton has no states.');
+  const initialLabelStr = startIds.map((id) => labelById.get(id) ?? id).join(', ');
 
   const keyOf = (ids: string[]) => [...ids].sort().join(',');
 
@@ -459,11 +461,11 @@ export function buildSubsetWalkthrough(source: AutomatonMachine): WalkthroughSes
   };
 
   // Step 0: Initial ε-closure
-  const startClosure = computeEpsilonClosure([initial.id], source.transitions).states;
+  const startClosure = computeEpsilonClosure(startIds, source.transitions).states;
   const { entry: startEntry } = registerSubset(startClosure, true);
   snapshotFrame(
     `Start State ${startEntry.label}`,
-    `Compute ε-closure({${initial.label}}) = {${startEntry.nfaIds
+    `Compute ε-closure({${initialLabelStr}}) = {${startEntry.nfaIds
       .map((id) => labelById.get(id) ?? id)
       .join(', ')}} → initial DFA state ${startEntry.label}${startEntry.nfaIds.some((id) => acceptSet.has(id)) ? ' (Accepting)' : ''}.`,
     [startEntry.dfaId],
@@ -675,7 +677,12 @@ export function buildMinimizationWalkthrough(source: AutomatonMachine): Walkthro
     }
   }
 
-  // Final Step: Collapse each partition into one minimal state!
+  // Final Step: Ensure initial state's equivalence class is q0, then collapse each partition into one minimal state!
+  const initGroupIdx = partitions.findIndex((g) => g.includes(initial.id));
+  if (initGroupIdx > 0) {
+    const [initGroup] = partitions.splice(initGroupIdx, 1);
+    partitions.unshift(initGroup);
+  }
   const finalGroupOf = new Map<string, number>();
   partitions.forEach((grp, gIdx) => grp.forEach((id) => finalGroupOf.set(id, gIdx)));
 

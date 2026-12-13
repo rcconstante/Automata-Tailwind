@@ -212,7 +212,8 @@ export function validateTransducerStructure(machine: AutomatonMachine): string[]
 export function convertMooreToMealy(moore: AutomatonMachine): AutomatonMachine {
   const outputByStateId = new Map<string, string>();
   for (const s of moore.states) {
-    outputByStateId.set(s.id, s.output ?? '0');
+    const raw = s.output ?? '';
+    outputByStateId.set(s.id, isEpsilonSymbol(raw) ? EPSILON : raw.trim());
   }
 
   const states: StateNode[] = moore.states.map((s) => ({
@@ -229,7 +230,7 @@ export function convertMooreToMealy(moore: AutomatonMachine): AutomatonMachine {
     from: t.from,
     to: t.to,
     symbols: [...t.symbols],
-    output: outputByStateId.get(t.to) ?? '0',
+    output: outputByStateId.get(t.to) ?? EPSILON,
   }));
 
   return {
@@ -259,7 +260,8 @@ export function convertMealyToMoore(mealy: AutomatonMachine): AutomatonMachine {
   // Build deterministic lookup: fromId -> symbol -> { toId, output }
   const transMap = new Map<string, { sym: string; to: string; out: string }[]>();
   for (const t of mealy.transitions) {
-    const out = t.output ?? '';
+    const rawOut = t.output ?? '';
+    const out = isEpsilonSymbol(rawOut) ? '' : rawOut.trim();
     const list = transMap.get(t.from) ?? [];
     for (const sym of t.symbols) {
       if (isEpsilonSymbol(sym)) continue;
@@ -310,17 +312,22 @@ export function convertMealyToMoore(mealy: AutomatonMachine): AutomatonMachine {
     copiesPerOrig.set(p.origId, (copiesPerOrig.get(p.origId) ?? 0) + 1);
   }
 
+  const copyIdxByOrig = new Map<string, number>();
   const states: StateNode[] = [];
   for (const p of pairMap.values()) {
     const orig = stateById.get(p.origId);
     const baseLabel = orig?.label ?? p.origId;
-    const multi = (copiesPerOrig.get(p.origId) ?? 1) > 1;
+    const totalCopies = copiesPerOrig.get(p.origId) ?? 1;
+    const multi = totalCopies > 1;
+    const copyIndex = copyIdxByOrig.get(p.origId) ?? 0;
+    copyIdxByOrig.set(p.origId, copyIndex + 1);
+    const offsetY = multi ? (copyIndex - (totalCopies - 1) / 2) * 110 : 0;
     const suffix = p.out === '' ? '₀' : `_${p.out}`;
     states.push({
       id: p.newId,
       label: multi ? `${baseLabel}${suffix}` : baseLabel,
       x: orig?.x ?? 200,
-      y: orig?.y ?? 260,
+      y: Math.round((orig?.y ?? 260) + offsetY),
       isInitial: p.newId === startPair.newId,
       isAccept: false,
       output: p.out === '' ? EPSILON : p.out,
