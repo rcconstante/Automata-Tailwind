@@ -442,6 +442,8 @@ export function validateMachineStructure(machine: AutomatonMachine): string[] {
     warnings.push('No accepting state is set — all strings will be rejected.');
   }
 
+  const alphabet = getAlphabet(machine);
+
   if (machine.type === 'DFA') {
     for (const s of machine.states) {
       const seen = new Set<string>();
@@ -454,6 +456,63 @@ export function validateMachineStructure(machine: AutomatonMachine): string[] {
           }
           seen.add(sym);
         }
+      }
+      for (const sym of alphabet) {
+        if (!seen.has(sym)) {
+          warnings.push(`State ${s.label} is missing a transition on '${sym}' (incomplete DFA).`);
+        }
+      }
+    }
+  }
+
+  // Reachability & Dead-State Analysis (DFA / NFA / ε-NFA)
+  if (
+    (machine.type === 'DFA' || machine.type === 'NFA' || machine.type === 'eNFA') &&
+    initials.length > 0 &&
+    machine.states.length > 0
+  ) {
+    const reachable = new Set<string>(initials.map((s) => s.id));
+    const q = initials.map((s) => s.id);
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      for (const t of machine.transitions) {
+        if (t.from === cur && !reachable.has(t.to)) {
+          reachable.add(t.to);
+          q.push(t.to);
+        }
+      }
+    }
+
+    const unreachable = machine.states.filter((s) => !reachable.has(s.id));
+    if (unreachable.length > 0) {
+      const names = unreachable.map((s) => s.label).join(', ');
+      warnings.push(
+        `Unreachable state${unreachable.length === 1 ? '' : 's'} detected: ${names}.`
+      );
+    }
+
+    const accepts = machine.states.filter((s) => s.isAccept);
+    if (accepts.length > 0) {
+      const coReachable = new Set<string>(accepts.map((s) => s.id));
+      const revQ = accepts.map((s) => s.id);
+      while (revQ.length > 0) {
+        const cur = revQ.shift()!;
+        for (const t of machine.transitions) {
+          if (t.to === cur && !coReachable.has(t.from)) {
+            coReachable.add(t.from);
+            revQ.push(t.from);
+          }
+        }
+      }
+
+      const deadStates = machine.states.filter(
+        (s) => reachable.has(s.id) && !coReachable.has(s.id)
+      );
+      if (deadStates.length > 0) {
+        const names = deadStates.map((s) => s.label).join(', ');
+        warnings.push(
+          `Dead state${deadStates.length === 1 ? '' : 's'} (cannot reach any accepting state): ${names}.`
+        );
       }
     }
   }

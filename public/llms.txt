@@ -6,7 +6,8 @@
 Statecraft is a local-first web workbench for designing, converting, and stepping through formal machines with zero installation. All computation runs client-side in pure TypeScript.
 
 ## Supported Models & Capabilities
-- **Finite Automata (DFA, NFA, ε-NFA)**: Direct blueprint canvas, regex compiler (Thompson's construction), ε-elimination, subset construction, and Myhill-Nerode minimization.
+- **Finite Automata (DFA, NFA, ε-NFA)**: Direct blueprint canvas, regex compiler (Thompson's construction), ε-elimination, subset construction, Myhill-Nerode minimization, batch string test runner, and live δ transition table.
+- **Real-Time Structural Validation**: Automatically detects missing DFA transitions (incomplete DFA), duplicate nondeterministic DFA edges, invalid ε-transitions in DFA mode, missing/multiple initial states, unreachable states, and dead/trap states that cannot reach any accept state.
 - **Pushdown Automata (PDA)**: Live stack visualization and CFG ↔ PDA bidirectional conversion.
 - **Mealy & Moore Machines**: Finite-state transducers with live output ribbon and Mealy ↔ Moore equivalence conversions.
 - **Turing Machines (1–3 Tapes)**: Unbounded sparse read/write tapes (`L/R/S`, blank `␣`, wildcard `*`), exact cycle detection, and step-limit halting guards.

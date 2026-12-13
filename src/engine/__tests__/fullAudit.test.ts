@@ -7,6 +7,7 @@ import {
   minimizeDfa,
   runBatchTests,
   simulateMachine,
+  validateMachineStructure,
 } from '../automataEngine';
 import { compileRegexToMachine } from '../regexEngine';
 import { EXAMPLE_MACHINES } from '../examples';
@@ -334,6 +335,33 @@ describe('Full Pre-Mobile Mathematical & Feature Audit', () => {
     expect(decoded).not.toBeNull();
     expect(accepts(decoded, 'ac')).toBe(true);
     expect(accepts(decoded, 'ab')).toBe(false);
+  });
+
+  it('detects missing DFA transitions, unreachable states, and dead states in validateMachineStructure', () => {
+    const flawedDfa: AutomatonMachine = {
+      id: 'flawed-dfa',
+      name: 'Flawed DFA',
+      type: 'DFA',
+      defaultInput: '0',
+      states: [
+        { id: 'q0', label: 'q0', x: 0, y: 0, isInitial: true, isAccept: false },
+        { id: 'q1', label: 'q1', x: 100, y: 0, isInitial: false, isAccept: true },
+        { id: 'q_dead', label: 'q_dead', x: 200, y: 0, isInitial: false, isAccept: false },
+        { id: 'q_unreach', label: 'q_unreach', x: 300, y: 0, isInitial: false, isAccept: false },
+      ],
+      transitions: [
+        { id: 't1', from: 'q0', to: 'q1', symbols: ['0'] },
+        { id: 't2', from: 'q0', to: 'q_dead', symbols: ['1'] },
+        { id: 't3', from: 'q_dead', to: 'q_dead', symbols: ['0', '1'] },
+        // q1 is intentionally missing transitions on '0' and '1'
+      ],
+    };
+
+    const warnings = validateMachineStructure(flawedDfa);
+    expect(warnings.some((w) => w.includes("State q1 is missing a transition on '0'"))).toBe(true);
+    expect(warnings.some((w) => w.includes("State q1 is missing a transition on '1'"))).toBe(true);
+    expect(warnings.some((w) => w.includes('Unreachable state') && w.includes('q_unreach'))).toBe(true);
+    expect(warnings.some((w) => w.includes('Dead state') && w.includes('q_dead'))).toBe(true);
   });
 
   it('exports valid LaTeX TikZ and Graphviz DOT for every machine type', () => {
