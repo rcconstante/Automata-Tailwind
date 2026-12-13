@@ -2,6 +2,31 @@
   "name": "statecraft",
   "private": true,
   "version": "2.0.0",
+  "description": "Free, open-source visual automata studio for DFA, NFA, ε-NFA, PDA, Mealy/Moore, Turing Machines, and Context-Free Grammars.",
+  "license": "MIT",
+  "homepage": "https://automatastudio.me",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rcconstante/Automata-Tailwind.git"
+  },
+  "funding": {
+    "type": "buymeacoffee",
+    "url": "https://buymeacoffee.com/rcconstante?l=en"
+  },
+  "keywords": [
+    "automata",
+    "dfa",
+    "nfa",
+    "pda",
+    "turing-machine",
+    "mealy",
+    "moore",
+    "cfg",
+    "cyk",
+    "earley",
+    "formal-languages",
+    "computer-science"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",

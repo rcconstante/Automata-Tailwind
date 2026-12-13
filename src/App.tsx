@@ -147,7 +147,7 @@ function AppShell() {
         </div>
       )}
       <AccountModal />
-      <CookieBanner />
+      {!isFullViewportStudio && <CookieBanner />}
     </div>
   );
 }

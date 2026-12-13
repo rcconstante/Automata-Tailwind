@@ -19,7 +19,7 @@ export default function Privacy() {
           Privacy Policy
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 pb-8 border-b border-slate-200 dark:border-slate-800">
-          Effective Date: December 12, 2026
+          Effective Date: December 13, 2026
         </p>
 
         <div className="prose-article pt-8">
@@ -45,16 +45,16 @@ export default function Privacy() {
               prefer the light or dark canvas theme.
             </li>
             <li>
-              <strong>Cookie consent &amp; optional web account</strong> (
-              <code>statecraft-cookie-consent-v1</code>, <code>statecraft-account-v2</code>,{' '}
-              <code>statecraft-supabase-auth</code>): your cookie preference and optional
-              Supabase-backed account session used to link Pro upgrades from the Apple App Store.
+              <strong>Cookie preference &amp; studio settings</strong> (
+              <code>statecraft-cookie-consent-v1</code>, <code>statecraft-sfx-enabled</code>): your
+              cookie notice choice and optional synthesized sound-effects preference.
             </li>
           </ul>
           <p>
             This data never leaves your browser unless you explicitly click <strong>Share</strong>{' '}
             (which encodes the machine into a URL you choose to copy) or export a file to your
-            computer.
+            computer. The landing page may also make a read-only request to the public GitHub API to
+            display the repository&rsquo;s current star count.
           </p>
 
           <h2>3. No Behavioral Tracking or Third-Party Ads</h2>

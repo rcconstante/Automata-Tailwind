@@ -19,7 +19,7 @@ export default function Terms() {
           Terms of Service
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 pb-8 border-b border-slate-200 dark:border-slate-800">
-          Effective Date: December 12, 2026
+          Effective Date: December 13, 2026
         </p>
 
         <div className="prose-article pt-8">
@@ -33,16 +33,29 @@ export default function Terms() {
 
           <h2>2. Description of the Service</h2>
           <p>
-            Statecraft is a browser-based educational and engineering tool for creating, simulating,
-            converting, and exporting finite automata (DFA, NFA, ε-NFA) and pushdown automata (PDA).
-            Core simulation and compilation run directly in your local browser environment.
+            Statecraft (<a href="https://automatastudio.me" className="text-teal-700 underline">automatastudio.me</a>) is a free, MIT-licensed open-source educational and
+            engineering workbench for creating, simulating, converting, and exporting finite automata
+            (DFA, NFA, ε-NFA), pushdown automata (PDA), Mealy &amp; Moore transducers, single- and
+            multi-tape Turing Machines (TM), regular expressions, and Context-Free Grammars (CFG,
+            CNF, CYK, Earley, and parse trees). Core simulation and compilation run directly in your
+            local browser environment.
           </p>
 
-          <h2>3. User Content &amp; Ownership</h2>
+          <h2>3. User Content, Open Source &amp; Ownership</h2>
           <p>
-            You retain full ownership of all automata diagrams, test suites, JSON files, SVG graphics,
-            and PNG exports you create using Statecraft. Because machines are stored locally in your
-            browser or exported to your device, you are solely responsible for backing up important work.
+            You retain full ownership of all automata diagrams, grammars, test suites, JSON files,
+            LaTeX/TikZ code, Graphviz DOT files, SVG graphics, and PNG exports you create using
+            Statecraft. Statecraft&rsquo;s source code is released under the{' '}
+            <a
+              href="https://github.com/rcconstante/Automata-Tailwind/blob/main/LICENSE"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-teal-700 underline"
+            >
+              MIT License
+            </a>
+            . Because machines are stored locally in your browser or exported to your device, you
+            are solely responsible for backing up important work.
           </p>
 
           <h2>4. Permitted Use</h2>
@@ -57,10 +70,12 @@ export default function Terms() {
           <p>
             The Service is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis
             without warranties of any kind, express or implied. While Statecraft implements standard
-            automata algorithms (Thompson&rsquo;s construction, ε-closure, subset construction,
-            partition refinement, and bounded PDA search), we do not guarantee mathematical
-            completeness for unbounded or pathological inputs. Always independently verify critical
-            formal proofs or graded coursework.
+            formal-language algorithms (Thompson&rsquo;s construction, ε-closure, subset
+            construction, Myhill–Nerode partition refinement, GNFA state elimination, Mealy/Moore
+            state splitting, bounded PDA search, Turing Machine cycle &amp; step guards, 5-stage CNF,
+            CYK, and Earley parsing), we do not guarantee mathematical completeness for unbounded or
+            pathological inputs. Always independently verify critical formal proofs or graded
+            coursework.
           </p>
 
           <h2>6. Limitation of Liability</h2>
