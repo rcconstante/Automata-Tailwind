@@ -1,0 +1,52 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Canonicalize www -> apex (301 permanent redirect prevents duplicate SEO indexing)
+[[redirects]]
+  from = "https://www.automatastudio.me/*"
+  to = "https://automatastudio.me/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.automatastudio.me/*"
+  to = "https://automatastudio.me/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://automatastudio.me/*"
+  to = "https://automatastudio.me/:splat"
+  status = 301
+  force = true
+
+# Redirect legacy /pricing URL cleanly to landing pricing section
+[[redirects]]
+  from = "/pricing"
+  to = "/#pricing"
+  status = 301
+  force = true
+
+# SPA fallback (only triggers when no static prerendered file matches)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/videos/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

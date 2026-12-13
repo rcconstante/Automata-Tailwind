@@ -1,0 +1,249 @@
+/**
+ * Post-build SEO Static Route Generator (Zero-UI-Impact SPA Prerender Headers & JSON-LD).
+ *
+ * Emits route-specific HTML files under dist/<route>/index.html so search engines,
+ * social link previews (Discord/X/Reddit/LinkedIn), and AI crawlers (GPTBot/PerplexityBot)
+ * receive unique <title>, <meta name="description">, self-referencing <link rel="canonical">,
+ * Open Graph/Twitter tags, route-specific JSON-LD schemas, and semantic <noscript> fallbacks
+ * with HTTP 200 — without altering React's client-side UI or behavior.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ORIGIN = 'https://automatastudio.me';
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const BASE_HTML_PATH = path.join(DIST_DIR, 'index.html');
+
+const ROUTES = [
+  {
+    route: '/simulator',
+    title: 'Automata Studio — DFA, NFA, PDA, TM & CFG Simulator',
+    description:
+      'Interactive visual studio to build and simulate DFA, NFA, ε-NFA, PDA, Mealy/Moore, multi-tape Turing Machines, and CFG parse trees live in your browser.',
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: 'Statecraft Automata Studio',
+      url: `${ORIGIN}/simulator`,
+      applicationCategory: 'EducationalApplication',
+      operatingSystem: 'Web',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      description:
+        'Interactive visual automata workbench supporting DFA, NFA, ε-NFA, PDA, Mealy & Moore transducers, 1–3 tape Turing Machines, CFG/CNF/CYK/Earley parse trees, and formal equivalence proofs.',
+    },
+    noscriptHtml:
+      '<h1>Statecraft Automata Studio</h1><p>Interactive browser simulator for DFA, NFA, ε-NFA, Pushdown Automata (PDA), Mealy &amp; Moore machines, 1–3 Tape Turing Machines, Regular Expressions, and Context-Free Grammars (CNF, CYK, Earley, Parse Trees).</p>',
+  },
+  {
+    route: '/learn',
+    title: 'Learn Automata Theory — DFA, NFA, PDA, TM & CFG | Statecraft',
+    description:
+      'Interactive study modules covering deterministic & nondeterministic finite automata, Thompson construction, minimization, pushdown automata, and Turing machines.',
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'Course',
+      name: 'Interactive Automata Theory & Formal Languages',
+      url: `${ORIGIN}/learn`,
+      provider: { '@type': 'Organization', name: 'Statecraft', url: ORIGIN },
+      isAccessibleForFree: true,
+      description:
+        'Hands-on modules covering DFA, NFA, ε-NFA, regular expressions, subset construction, DFA minimization, PDA, Mealy/Moore machines, Turing Machines, and Context-Free Grammars.',
+    },
+    noscriptHtml:
+      '<h1>Learn Automata Theory</h1><p>Structured study modules for DFA, NFA, ε-NFA, Pushdown Automata, Turing Machines, Regular Expressions, and Context-Free Grammars.</p>',
+  },
+  {
+    route: '/articles',
+    title: 'Automata Theory Guides & Algorithms | Statecraft',
+    description:
+      'Visual guides on subset construction, regex-to-DFA compilation, PDA stacks, multi-tape Turing Machines, Mealy vs Moore transducers, CFG CNF/CYK, and DFA equivalence.',
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Automata Theory Guides & Algorithms',
+      url: `${ORIGIN}/articles`,
+      description:
+        'In-depth computer science articles covering finite automata, pushdown automata, Turing machines, transducers, and context-free grammars.',
+    },
+    noscriptHtml:
+      '<h1>Automata Theory Guides &amp; Algorithms</h1><p>Visual field notes on subset construction, Thompson regex compilation, PDA stacks, Turing Machines, Mealy/Moore transducers, CFG CNF/CYK parse trees, and GNFA state elimination.</p>',
+  },
+  {
+    route: '/article/subset-construction-explained',
+    title: 'How Subset Construction Turns Any NFA into a DFA | Statecraft',
+    description:
+      'A clear geometric intuition for why nondeterministic finite automata add convenience without increasing expressive power, with interactive NFA-to-DFA conversion.',
+    datePublished: '2026-10-01',
+    article: true,
+    noscriptHtml:
+      '<h1>How Subset Construction Turns Any NFA into a DFA</h1><p>Learn how ε-closure and powerset subset construction determinize any NFA or ε-NFA into an equivalent DFA.</p>',
+  },
+  {
+    route: '/article/regular-expressions-to-minimal-dfa',
+    title: 'From Regular Expressions to Minimal DFAs | Statecraft',
+    description:
+      'Walk through the three-stage compiler pipeline: recursive-descent regex parsing, Thompson ε-NFA construction, subset construction, and Myhill-Nerode minimization.',
+    datePublished: '2026-09-01',
+    article: true,
+    noscriptHtml:
+      '<h1>From Regular Expressions to Minimal DFAs</h1><p>Step through recursive-descent parsing, Thompson construction, subset construction, and partition refinement minimization.</p>',
+  },
+  {
+    route: '/article/understanding-pushdown-automata',
+    title: 'Pushdown Automata & Stacks Explained | Statecraft',
+    description:
+      'Why finite automata fail on balanced delimiters like aⁿbⁿ, and how adding a single LIFO stack unlocks context-free languages with live PDA stack tracing.',
+    datePublished: '2026-08-01',
+    article: true,
+    noscriptHtml:
+      '<h1>Beyond Regular Languages: Pushdown Automata &amp; Stacks</h1><p>Understand LIFO stack transitions (input, pop → push) and why PDAs recognize context-free languages like aⁿbⁿ.</p>',
+  },
+  {
+    route: '/article/turing-machine-simulator-guide',
+    title: 'Single-Tape & Multi-Tape Turing Machine Guide | Statecraft',
+    description:
+      'How Turing Machine read/write heads, blank symbols (␣), multi-tape transitions (1–3 tapes), and infinite-loop cycle detection work step by step.',
+    datePublished: '2026-12-13',
+    article: true,
+    noscriptHtml:
+      '<h1>Single-Tape &amp; Multi-Tape Turing Machine Simulation Guide</h1><p>Explore unbounded bidirectional tapes, L/R/S head moves, 2-tape palindrome recognition, and cycle detection.</p>',
+  },
+  {
+    route: '/article/cfg-cnf-cyk-parse-trees-guide',
+    title: 'CFG to CNF Conversion, CYK Table & Parse Trees | Statecraft',
+    description:
+      'Transform any Context-Free Grammar into Chomsky Normal Form in 5 stages, run O(n³) CYK dynamic programming, and visualize Earley ambiguity parse trees.',
+    datePublished: '2026-12-13',
+    article: true,
+    noscriptHtml:
+      '<h1>Context-Free Grammars: CNF Conversion, CYK Table &amp; Parse Trees</h1><p>Convert CFGs into Chomsky Normal Form in 5 stages, inspect CYK DP tables, detect ambiguity with Earley parsing, and convert CFG ↔ PDA.</p>',
+  },
+  {
+    route: '/article/mealy-vs-moore-machines-guide',
+    title: 'Mealy vs. Moore Machines: Transducers & Conversion | Statecraft',
+    description:
+      'Compare edge-output Mealy transducers against state-output Moore machines, trace live output ribbons, and convert between Mealy and Moore via state splitting.',
+    datePublished: '2026-12-13',
+    article: true,
+    noscriptHtml:
+      '<h1>Mealy vs. Moore Machines: Output Transducers &amp; Conversions</h1><p>Compare edge-output Mealy machines with state-output Moore machines and convert between them interactively.</p>',
+  },
+  {
+    route: '/article/dfa-equivalence-and-state-elimination',
+    title: 'DFA Equivalence Checker & GNFA RegEx Extraction | Statecraft',
+    description:
+      'Use product construction BFS to prove L(A) = L(B) with shortest counterexamples, compute Boolean closure ops, and extract RegEx via GNFA state elimination.',
+    datePublished: '2026-12-13',
+    article: true,
+    noscriptHtml:
+      '<h1>Proving DFA Equivalence &amp; Extracting RegEx via GNFA</h1><p>Check whether two DFAs accept the exact same language with shortest counterexample strings, plus Complement, Union, Intersection, Reverse, and GNFA DFA-to-RegEx.</p>',
+  },
+];
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function buildArticleSchema(item) {
+  const url = `${ORIGIN}${item.route}`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Article',
+        headline: item.title.replace(/\s*\|\s*Statecraft$/, ''),
+        description: item.description,
+        url,
+        datePublished: item.datePublished || '2026-12-13',
+        dateModified: '2026-12-13',
+        image: `${ORIGIN}/videos/statecraft-promo-poster.jpg`,
+        author: { '@type': 'Organization', name: 'Statecraft', url: ORIGIN },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Statecraft',
+          url: ORIGIN,
+          logo: { '@type': 'ImageObject', url: `${ORIGIN}/favicon-192x192.png` },
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Articles', item: `${ORIGIN}/articles` },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: item.title.replace(/\s*\|\s*Statecraft$/, ''),
+            item: url,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const baseHtml = fs.readFileSync(BASE_HTML_PATH, 'utf8');
+
+// Add semantic <noscript> summary to root index.html without changing React runtime DOM
+const rootNoscript = `<noscript><main><h1>Statecraft — Visual Automata Studio</h1><p>Free open-source browser simulator for DFA, NFA, ε-NFA, Pushdown Automata (PDA), Mealy &amp; Moore machines, 1–3 Tape Turing Machines, Regular Expressions, and Context-Free Grammars (CNF, CYK, Earley, Parse Trees).</p><nav><a href="/simulator">Open Studio</a> · <a href="/learn">Learn</a> · <a href="/articles">Articles</a></nav></main></noscript>`;
+if (!baseHtml.includes('<noscript>')) {
+  fs.writeFileSync(
+    BASE_HTML_PATH,
+    baseHtml.replace('<div id="root"></div>', `<div id="root"></div>\n    ${rootNoscript}`),
+    'utf8'
+  );
+}
+
+for (const item of ROUTES) {
+  const canonical = `${ORIGIN}${item.route}`;
+  const safeTitle = escapeHtml(item.title);
+  const safeDesc = escapeHtml(item.description);
+  const schemaObj = item.article ? buildArticleSchema(item) : item.schema;
+  const schemaJson = JSON.stringify(schemaObj);
+
+  let html = baseHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${safeTitle}</title>`);
+  html = html.replace(
+    /<meta\s+name="description"[\s\S]*?\/>/,
+    `<meta name="description" content="${safeDesc}" />`
+  );
+  html = html.replace(
+    /<link\s+rel="canonical"[\s\S]*?\/>/,
+    `<link rel="canonical" href="${canonical}" />`
+  );
+  html = html.replace(
+    /<meta\s+property="og:url"[\s\S]*?\/>/,
+    `<meta property="og:url" content="${canonical}" />`
+  );
+  html = html.replace(
+    /<meta\s+property="og:title"[\s\S]*?\/>/,
+    `<meta property="og:title" content="${safeTitle}" />`
+  );
+  html = html.replace(
+    /<meta\s+property="og:description"[\s\S]*?\/>/,
+    `<meta property="og:description" content="${safeDesc}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:title"[\s\S]*?\/>/,
+    `<meta name="twitter:title" content="${safeTitle}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:description"[\s\S]*?\/>/,
+    `<meta name="twitter:description" content="${safeDesc}" />`
+  );
+  html = html.replace(
+    /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
+    `<script type="application/ld+json">${schemaJson}</script>`
+  );
+  html = html.replace(
+    '<div id="root"></div>',
+    `<div id="root"></div>\n    <noscript><main>${item.noscriptHtml}</main></noscript>`
+  );
+
+  const outDir = path.join(DIST_DIR, item.route.replace(/^\//, ''));
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
+}
+
+console.log(`Generated ${ROUTES.length} static SEO route HTML files in dist/`);
