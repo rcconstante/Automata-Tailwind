@@ -41,10 +41,10 @@ Compiles complex textbook regular expressions like `(aa+bb)(a+b)*(aba+bab+bbb+aa
 
 ![Statecraft 25-State Regex DFA](docs/screenshot-regex-25.png)
 
-### Pricing — Free Web + $10 USD Pro (Apple App Store IAP)
-Free web studio with account creation and one-time $10 USD Pro upgrades via Apple In-App Purchase.
+### Open Source & Free Web Studio (`automatastudio.me`)
+All features are 100% free and open source on the web (Pro & mobile companion coming soon). Support development via [Buy Me a Coffee](https://buymeacoffee.com/rcconstante?l=en).
 
-![Statecraft Pricing](docs/screenshot-pricing.png)
+![Statecraft Landing & Pricing](docs/screenshot-landing.png)
 
 ### Pushdown Automaton (PDA) with Live Stack Tracing
 Automatic stack frame visualization tracking pushes, pops, and the bottom sentinel (`$`) symbol by symbol.

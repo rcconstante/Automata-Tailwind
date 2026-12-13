@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import MeadowRiseFooter, { type MeadowPaletteOverrides } from './ui/meadow-rise-footer';
 import { BrandLogo } from './BrandLogo';
+import { BUY_ME_A_COFFEE_URL, GITHUB_REPO_URL } from './StoreBadges';
 import { useAccount } from '@/contexts/AccountContext';
 
 const STATECRAFT_FOOTER_PALETTE: MeadowPaletteOverrides = {
@@ -45,7 +46,7 @@ export default function Footer() {
       heading={'Build your *next machine*\nin Statecraft.'}
       subheading="Design, convert, and trace formal automata right in your browser."
       cta={{ label: 'Open Studio', href: '/simulator', onClick: spaNav('/simulator') }}
-      tagline="Visual automata workbench for DFA, NFA, ε-NFA, and PDA."
+      tagline="Visual automata workbench for DFA, NFA, ε-NFA, PDA, Mealy, Moore, TM & CFG."
       newsletter={false}
       socials={[]}
       preset="meadow"
@@ -59,7 +60,7 @@ export default function Footer() {
             { label: 'Studio', href: '/simulator', onClick: spaNav('/simulator') },
             { label: 'Learn', href: '/learn', onClick: spaNav('/learn') },
             { label: 'Articles', href: '/articles', onClick: spaNav('/articles') },
-            { label: 'Pricing', href: '/pricing', onClick: spaNav('/pricing') },
+            { label: 'Pricing', href: '/#pricing', onClick: spaNav('/#pricing') },
           ],
         },
         {
@@ -80,11 +81,24 @@ export default function Footer() {
               href: '/simulator?example=pda-anbn',
               onClick: spaNav('/simulator?example=pda-anbn'),
             },
+            {
+              label: '2-Tape Palindrome (TM)',
+              href: '/simulator?example=tm-2tape-palindrome',
+              onClick: spaNav('/simulator?example=tm-2tape-palindrome'),
+            },
           ],
         },
         {
-          title: 'Account',
+          title: 'Community',
           links: [
+            {
+              label: 'GitHub Repository',
+              href: GITHUB_REPO_URL,
+            },
+            {
+              label: 'Buy Me a Coffee',
+              href: BUY_ME_A_COFFEE_URL,
+            },
             {
               label: 'Sign in',
               href: '#sign-in',
@@ -92,19 +106,6 @@ export default function Footer() {
                 e.preventDefault();
                 openAuthModal('signin');
               },
-            },
-            {
-              label: 'Sign up',
-              href: '#sign-up',
-              onClick: (e) => {
-                e.preventDefault();
-                openAuthModal('signup');
-              },
-            },
-            {
-              label: 'Pro on App Store',
-              href: '/pricing',
-              onClick: spaNav('/pricing'),
             },
           ],
         },

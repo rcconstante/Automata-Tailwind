@@ -17,10 +17,10 @@ import Home from './pages/Home';
 import Learn from './pages/Learn';
 import Articles from './pages/Articles';
 import Article from './pages/Article';
-import Pricing from './pages/Pricing';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import { Loader } from './components/ui/loader';
+import { useRouteSeo } from './lib/seo';
 
 // Only split the heavy interactive Studio playground so static pages render instantaneously with zero loading spinner
 const Simulator = lazy(() => import('./pages/Simulator'));
@@ -59,6 +59,8 @@ function AppShell() {
   const { theme } = useTheme();
   const { openAuthModal } = useAccount();
   const isFullViewportStudio = location.pathname === '/simulator';
+
+  useRouteSeo(location.pathname);
 
   // Keep marketing/landing pages consistently crisp light-mode;
   // allow optional canvas dark mode exclusively inside Studio (/simulator).
@@ -101,7 +103,7 @@ function AppShell() {
           <Route path="/about" element={<Navigate to="/learn" replace />} />
           <Route path="/articles" element={<Articles />} />
           <Route path="/article/:id" element={<Article />} />
-          <Route path="/pricing" element={<Pricing />} />
+          <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
           <Route path="/sign-in" element={<AuthRouteRedirect mode="signin" />} />
           <Route path="/sign-up" element={<AuthRouteRedirect mode="signup" />} />
           <Route path="/terms" element={<Terms />} />

@@ -107,7 +107,7 @@ export const LightLogin: React.FC<LightLoginProps> = ({
             {isForgot
               ? "We'll send a reset link to your email"
               : isSignUp
-              ? "Start free on web · Upgrade to Pro via the App Store"
+              ? "100% free & open source on web · Pro coming soon"
               : "Sign in to continue to Statecraft"}
           </p>
         </div>

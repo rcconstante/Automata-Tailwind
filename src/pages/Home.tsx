@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowDataTransferHorizontalIcon,
   CheckmarkCircle02Icon,
@@ -15,6 +15,16 @@ import { useAccount } from '@/contexts/AccountContext';
 
 export default function Home() {
   const { account, openAuthModal } = useAccount();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [location.hash]);
 
   return (
     <div className="bg-white text-slate-950">
@@ -23,7 +33,7 @@ export default function Home() {
         <div className="max-w-5xl mx-auto text-center">
           <p className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-slate-200 bg-white/90 text-xs sm:text-sm font-medium text-slate-700 mb-6 sm:mb-8">
             <span className="w-2 h-2 rounded-full bg-teal-600" />
-            DFA · NFA · ε-NFA · PDA
+            DFA · NFA · PDA · Mealy · Moore · TM · CFG
           </p>
 
           <h1 className="mx-auto text-[clamp(2.5rem,1.4rem+4.2vw,5rem)] font-bold leading-[1.03] tracking-[-0.055em] text-slate-950">

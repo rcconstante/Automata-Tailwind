@@ -1,25 +1,18 @@
 import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  AppleIcon,
   Cancel01Icon,
   CheckmarkBadge01Icon,
-  CrownIcon,
-  SmartPhone01Icon,
+  SparklesIcon,
 } from '@hugeicons/core-free-icons';
 import { AppIcon } from './AppIcon';
+import { BrandLogo } from './BrandLogo';
 import { StoreBadges } from './StoreBadges';
-import { LightLogin } from './ui/sign-in';
 import { useAccount } from '../contexts/AccountContext';
 
 export default function AccountModal() {
-  const {
-    account,
-    authModalOpen,
-    closeAuthModal,
-    authModalTab,
-    setAuthModalTab,
-    signOut,
-  } = useAccount();
+  const { authModalOpen, closeAuthModal } = useAccount();
+  const navigate = useNavigate();
 
   // Close on Escape and lock background scroll while open
   useEffect(() => {
@@ -39,14 +32,11 @@ export default function AccountModal() {
 
   if (!authModalOpen) return null;
 
-  const isAuthView =
-    !account && (authModalTab === 'signin' || authModalTab === 'signup' || authModalTab === 'forgot');
-
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={account ? 'Your Statecraft Account' : 'Statecraft Account'}
+      aria-label="Accounts Coming Soon"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4 animate-in fade-in duration-150"
       onMouseDown={closeAuthModal}
     >
@@ -63,123 +53,53 @@ export default function AccountModal() {
           <AppIcon icon={Cancel01Icon} size={16} />
         </button>
 
-        {isAuthView ? (
-          <LightLogin
-            mode={authModalTab}
-            onModeChange={setAuthModalTab}
-            onSuccess={closeAuthModal}
-          />
-        ) : account ? (
-          <div className="p-7 sm:p-8 space-y-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-teal-700 mb-1">
-                Account
-              </p>
-              <h3 className="text-xl font-bold tracking-tight text-slate-950">
-                Your Statecraft Account
-              </h3>
+        <div className="p-7 sm:p-8 text-center space-y-5">
+          <div className="flex flex-col items-center">
+            <div className="bg-white p-3.5 rounded-2xl shadow-md mb-4 border border-slate-200/80">
+              <BrandLogo variant="icon" height={40} />
             </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/90 font-mono text-[10.5px] font-bold uppercase tracking-wider text-amber-800 mb-3">
+              <AppIcon icon={SparklesIcon} size={12} className="text-amber-600" />
+              Coming Soon
+            </span>
+            <h3 className="text-2xl font-bold tracking-[-0.03em] text-slate-950">
+              Accounts &amp; Cloud Sync
+            </h3>
+            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed max-w-sm">
+              Sign in and cross-device cloud sync are launching soon. For now, every single Studio
+              feature is <strong>100% free</strong> with no account required.
+            </p>
+          </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-950 truncate">{account.name}</div>
-                <div className="text-xs text-slate-500 truncate">{account.email}</div>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full font-mono text-[11px] font-semibold shrink-0 ${
-                  account.plan === 'pro'
-                    ? 'bg-teal-700 text-white'
-                    : 'bg-slate-200/80 text-slate-700'
-                }`}
-              >
-                {account.plan === 'pro' ? 'PRO PLAN' : 'FREE PLAN'}
-              </span>
+          <div className="p-4 rounded-2xl bg-[#F0FDFA] border border-teal-200/80 text-left space-y-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-800">
+              <AppIcon icon={CheckmarkBadge01Icon} size={15} className="text-teal-700 shrink-0" />
+              <span>Workspaces save automatically in your browser</span>
             </div>
-
-            {account.plan === 'free' && (
-              <div className="p-5 rounded-2xl border border-teal-200/80 bg-[#F0FDFA] space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-950">
-                    <AppIcon icon={CrownIcon} size={16} className="text-teal-700" />
-                    Upgrade to Pro — $10
-                  </span>
-                  <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-700 text-white font-semibold">
-                    One-time IAP
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Download <strong>Statecraft</strong> on the App Store or Google Play, sign in with{' '}
-                  <span className="font-mono text-slate-800">{account.email}</span>, and complete
-                  the one-time $10 In-App Purchase to unlock Pro across web and mobile devices.
-                </p>
-                <ol className="space-y-1.5 text-xs text-slate-700">
-                  <li className="flex items-center gap-2">
-                    <AppIcon icon={CheckmarkBadge01Icon} size={14} className="text-teal-700" />
-                    <span>1. Web account created ({account.email})</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <AppIcon icon={SmartPhone01Icon} size={14} className="text-slate-400" />
-                    <span>2. Download Statecraft on App Store or Google Play</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <AppIcon icon={AppleIcon} size={14} className="text-slate-400" />
-                    <span>3. Sign in &amp; complete the $10 In-App Purchase</span>
-                  </li>
-                </ol>
-                <StoreBadges variant="landing" className="pt-1" />
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] font-mono text-slate-400">
-                {account.provider === 'supabase' ? 'Synced via Supabase' : 'Local preview session'}
-              </span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await signOut();
-                  setAuthModalTab('signin');
-                }}
-                className="text-xs font-semibold text-slate-500 hover:text-rose-600 transition-colors"
-              >
-                Sign out
-              </button>
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-800">
+              <AppIcon icon={CheckmarkBadge01Icon} size={15} className="text-teal-700 shrink-0" />
+              <span>Export JSON, LaTeX, DOT, SVG, PNG &amp; compact share links</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-800">
+              <AppIcon icon={CheckmarkBadge01Icon} size={15} className="text-teal-700 shrink-0" />
+              <span>DFA, NFA, PDA, Mealy, Moore, Turing Machines &amp; CFG unlocked</span>
             </div>
           </div>
-        ) : (
-          <div className="p-7 sm:p-8 space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#F0FDFA] border border-teal-200/80 text-teal-700 flex items-center justify-center shrink-0">
-                <AppIcon icon={CrownIcon} size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold tracking-tight text-slate-950">
-                  Upgrade to Statecraft Pro
-                </h3>
-                <p className="text-xs text-slate-500">$10 USD one-time via App Store or Google Play</p>
-              </div>
-            </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Create your free web account first. When you&rsquo;re ready to upgrade, download{' '}
-                <strong>Statecraft</strong> on the App Store or Google Play, sign in with your
-                account, and complete the $10 one-time In-App Purchase.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={() => setAuthModalTab('signup')}
-                className="w-full h-11 px-5 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-sm font-semibold transition-colors"
-              >
-                Step 1: Create Free Web Account
-              </button>
-              <StoreBadges variant="landing" />
-            </div>
+          <div className="space-y-3 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                closeAuthModal();
+                navigate('/simulator');
+              }}
+              className="w-full h-11 px-5 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-sm font-semibold transition-colors"
+            >
+              Open Studio Free
+            </button>
+            <StoreBadges variant="landing" />
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

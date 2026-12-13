@@ -9,7 +9,7 @@ const NAV_LINKS = [
   { name: 'Simulator', path: '/simulator' },
   { name: 'Learn', path: '/learn' },
   { name: 'Articles', path: '/articles' },
-  { name: 'Pricing', path: '/pricing' },
+  { name: 'Pricing', path: '/#pricing' },
 ];
 
 export default function Header() {
@@ -33,7 +33,10 @@ export default function Header() {
 
         <nav className="hidden md:flex items-center justify-center gap-7" aria-label="Main navigation">
           {NAV_LINKS.map((link) => {
-            const active = location.pathname === link.path;
+            const active =
+              link.path === '/#pricing'
+                ? location.pathname === '/' && location.hash === '#pricing'
+                : location.pathname === link.path;
             return (
               <Link
                 key={link.path}

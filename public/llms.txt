@@ -1,0 +1,24 @@
+# Statecraft — Visual Automata Studio
+
+> Free, open-source browser studio for Automata Theory & Formal Languages at https://automatastudio.me
+
+## Overview
+Statecraft is a local-first web workbench for designing, converting, and stepping through formal machines with zero installation. All computation runs client-side in pure TypeScript.
+
+## Supported Models & Capabilities
+- **Finite Automata (DFA, NFA, ε-NFA)**: Direct blueprint canvas, regex compiler (Thompson's construction), ε-elimination, subset construction, and Myhill-Nerode minimization.
+- **Pushdown Automata (PDA)**: Live stack visualization and CFG ↔ PDA bidirectional conversion.
+- **Mealy & Moore Machines**: Finite-state transducers with live output ribbon and Mealy ↔ Moore equivalence conversions.
+- **Turing Machines (1–3 Tapes)**: Unbounded sparse read/write tapes (`L/R/S`, blank `␣`, wildcard `*`), exact cycle detection, and step-limit halting guards.
+- **Context-Free Grammars (CFG)**: Grammar editor, 5-stage Chomsky Normal Form (CNF) converter, clickable CYK triangular DP table, Earley general parser with ambiguity detection, and interactive SVG parse trees.
+- **Step-by-Step Walkthroughs**: Animated Thompson construction, subset construction table, and partition refinement minimization.
+- **Formal Language Operations**: Equivalence checker with shortest counterexample, Complement, Reverse, Union, Intersection, Difference, Symmetric Difference, and GNFA DFA-to-RegEx extraction.
+- **Exports & Sharing**: 2x PNG, SVG, LaTeX/TikZ, Graphviz DOT, JSON, and compact LZ-String URLs.
+
+## Key URLs
+- Home: https://automatastudio.me/
+- Interactive Studio: https://automatastudio.me/simulator
+- Study Modules: https://automatastudio.me/learn
+- Articles: https://automatastudio.me/articles
+- Source Code (MIT): https://github.com/rcconstante/Automata-Tailwind
+- Support: https://buymeacoffee.com/rcconstante?l=en
