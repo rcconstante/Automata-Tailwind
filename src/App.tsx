@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
+import Lenis from 'lenis';
 import {
   BrowserRouter as Router,
   Routes,
@@ -13,6 +14,7 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import AccountModal from './components/AccountModal';
 import CookieBanner from './components/CookieBanner';
+import StoreBadges from './components/StoreBadges';
 import Home from './pages/Home';
 import Learn from './pages/Learn';
 import Articles from './pages/Articles';
@@ -58,9 +60,36 @@ function AppShell() {
   const location = useLocation();
   const { theme } = useTheme();
   const { openAuthModal } = useAccount();
-  const isFullViewportStudio = location.pathname === '/simulator';
+  // Normalize trailing slashes (e.g. Netlify serves /simulator/ for dist/simulator/index.html)
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
+  const isFullViewportStudio = normalizedPath === '/simulator';
 
-  useRouteSeo(location.pathname);
+  useRouteSeo(normalizedPath);
+
+  // Smooth Lenis scrolling on landing & static pages only (keep native canvas wheel-zoom inside Studio)
+  useEffect(() => {
+    if (isFullViewportStudio) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const lenis = new Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5,
+    });
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = window.requestAnimationFrame(raf);
+    };
+    rafId = window.requestAnimationFrame(raf);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      lenis.destroy();
+    };
+  }, [isFullViewportStudio]);
 
   // Keep marketing/landing pages consistently crisp light-mode;
   // allow optional canvas dark mode exclusively inside Studio (/simulator).
@@ -91,7 +120,7 @@ function AppShell() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route
-            path="/simulator"
+            path="/simulator/*"
             element={
               <Suspense fallback={<StudioRouteFallback />}>
                 <Simulator />
@@ -112,6 +141,11 @@ function AppShell() {
         </Routes>
       </main>
       {!isFullViewportStudio && <Footer />}
+      {!isFullViewportStudio && (
+        <div className="hidden sm:block fixed bottom-4 right-4 z-40">
+          <StoreBadges variant="floating" />
+        </div>
+      )}
       <AccountModal />
       <CookieBanner />
     </div>

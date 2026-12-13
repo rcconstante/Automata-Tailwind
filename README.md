@@ -10,10 +10,17 @@
 </p>
 
 <p align="center">
+  <a href="https://automatastudio.me">
+    <img src="https://img.shields.io/badge/Live-automatastudio.me-0f766e?style=flat-square" alt="Live Demo" />
+  </a>
+  <a href="https://github.com/rcconstante/Automata-Tailwind/stargazers">
+    <img src="https://img.shields.io/github/stars/rcconstante/Automata-Tailwind?style=flat-square&color=0f766e&label=GitHub%20Stars" alt="GitHub Stars" />
+  </a>
+  <a href="https://buymeacoffee.com/rcconstante?l=en">
+    <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-Support-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=0f172a" alt="Buy Me a Coffee" />
+  </a>
   <img src="https://img.shields.io/badge/React-18-0f766e?style=flat-square" alt="React 18" />
   <img src="https://img.shields.io/badge/TypeScript-5.5-0f766e?style=flat-square" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-0f766e?style=flat-square" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Icons-Hugeicons-0f766e?style=flat-square" alt="Hugeicons" />
   <img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="MIT License" />
 </p>
 
@@ -178,6 +185,18 @@ npm run preview
 - **Tailwind CSS** for styling & responsive dark/light themes
 - **Hugeicons** (`@hugeicons/react` & `@hugeicons/core-free-icons`) for iconography
 - **Pure TypeScript Automata & Regex Engine** (zero external Graphviz/CDN runtime dependencies)
+
+---
+
+## Star History
+
+<a href="https://star-history.com/#rcconstante/Automata-Tailwind&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=rcconstante/Automata-Tailwind&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=rcconstante/Automata-Tailwind&type=Date" />
+    <img alt="Statecraft GitHub Star History" src="https://api.star-history.com/svg?repos=rcconstante/Automata-Tailwind&type=Date" />
+  </picture>
+</a>
 
 ---
 

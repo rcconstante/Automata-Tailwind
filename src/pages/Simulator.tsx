@@ -1965,12 +1965,12 @@ export default function Simulator() {
         </div>
       )}
 
-      {/* BOTTOM-RIGHT APP STORE & GOOGLE PLAY LINKS */}
+      {/* BOTTOM-RIGHT BUY ME A COFFEE & GITHUB STAR FLOATING PILL */}
       <div
         className="hidden xl:flex fixed bottom-4 right-4 z-20"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <StoreBadges variant="floating" />
+        <StoreBadges variant="floating" compactOnXl />
       </div>
 
       {/* MODALS */}

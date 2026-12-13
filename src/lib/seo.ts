@@ -89,7 +89,8 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
  */
 export function useRouteSeo(pathname: string) {
   useEffect(() => {
-    const meta = getSeoForRoute(pathname);
+    const cleanPath = pathname.replace(/\/+$/, '') || '/';
+    const meta = getSeoForRoute(cleanPath);
     const canonicalUrl = `${SITE_ORIGIN}${meta.canonicalPath}`;
 
     document.title = meta.title;

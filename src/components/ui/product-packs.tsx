@@ -3,12 +3,11 @@ import React, { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CheckmarkBadge01Icon,
-  Coffee01Icon,
   CrownIcon,
   Layers01Icon,
 } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/AppIcon";
-import { BUY_ME_A_COFFEE_URL } from "@/components/StoreBadges";
+import { BUY_ME_A_COFFEE_URL, BuyMeACoffeeIcon } from "@/components/StoreBadges";
 import { Button } from "@/components/ui/button";
 import { TimelineAnimation } from "@/components/ui/product-packs-utils/timeline-animation";
 
@@ -181,9 +180,9 @@ export const ProductPacks = () => {
               href={BUY_ME_A_COFFEE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full h-12 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full h-12 rounded-full bg-[#FFDD00] hover:bg-[#f5d300] text-slate-950 text-sm font-bold inline-flex items-center justify-center gap-2.5 transition-colors shadow-sm"
             >
-              <AppIcon icon={Coffee01Icon} size={17} />
+              <BuyMeACoffeeIcon size={22} />
               Buy Me a Coffee
             </a>
           </TimelineAnimation>
