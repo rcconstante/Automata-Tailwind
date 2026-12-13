@@ -241,9 +241,12 @@ for (const item of ROUTES) {
     `<div id="root"></div>\n    <noscript><main>${item.noscriptHtml}</main></noscript>`
   );
 
-  const outDir = path.join(DIST_DIR, item.route.replace(/^\//, ''));
-  fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
+  // Emit flat `.html` files (e.g. dist/simulator.html, dist/article/slug.html) so Netlify serves
+  // HTTP 200 directly at `/simulator` with ZERO trailing-slash 301 redirect mismatch against canonical & sitemap!
+  const relFile = `${item.route.replace(/^\//, '')}.html`;
+  const outPath = path.join(DIST_DIR, relFile);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, html, 'utf8');
 }
 
-console.log(`Generated ${ROUTES.length} static SEO route HTML files in dist/`);
+console.log(`Generated ${ROUTES.length} flat static SEO route HTML files in dist/`);
