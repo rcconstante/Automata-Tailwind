@@ -1,17 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { writeFileSync } from 'fs';
-
-const staticHostingPlugin = () => ({
-  name: 'static-hosting-config',
-  closeBundle() {
-    writeFileSync(resolve(__dirname, 'dist/_redirects'), '/* /index.html 200\n');
-  },
-});
 
 export default defineConfig({
-  plugins: [react(), staticHostingPlugin()],
+  plugins: [react()],
   esbuild: {
     target: 'es2020',
     drop: ['debugger'],
