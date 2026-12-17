@@ -52,7 +52,6 @@ function getSeoForRoute(pathname: string): RouteSeoMeta {
       description:
         'Terms of Service for Statecraft — free, open-source visual automata studio at automatastudio.me.',
       canonicalPath: '/terms',
-      robots: 'noindex, follow',
     };
   }
   if (pathname === '/privacy') {
@@ -61,7 +60,6 @@ function getSeoForRoute(pathname: string): RouteSeoMeta {
       description:
         'Privacy Policy for Statecraft — local-first browser automata workspace with zero third-party ad tracking.',
       canonicalPath: '/privacy',
-      robots: 'noindex, follow',
     };
   }
 

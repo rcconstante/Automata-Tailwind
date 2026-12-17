@@ -139,6 +139,38 @@ const ROUTES = [
     noscriptHtml:
       '<h1>Proving DFA Equivalence &amp; Extracting RegEx via GNFA</h1><p>Check whether two DFAs accept the exact same language with shortest counterexample strings, plus Complement, Union, Intersection, Reverse, and GNFA DFA-to-RegEx.</p>',
   },
+  {
+    route: '/privacy',
+    title: 'Privacy Policy | Statecraft',
+    description:
+      'Privacy Policy for Statecraft — local-first browser automata workspace with zero third-party ad tracking.',
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'Privacy Policy — Statecraft',
+      url: `${ORIGIN}/privacy`,
+      description:
+        'Privacy Policy for Statecraft — local-first browser automata workspace with zero third-party ad tracking.',
+    },
+    noscriptHtml:
+      '<h1>Privacy Policy</h1><p>Statecraft is a local-first, MIT open-source automata workbench at automatastudio.me. Automata designs and simulations run locally in your browser with zero third-party ad tracking.</p>',
+  },
+  {
+    route: '/terms',
+    title: 'Terms of Service | Statecraft',
+    description:
+      'Terms of Service for Statecraft — free, open-source visual automata studio at automatastudio.me.',
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'Terms of Service — Statecraft',
+      url: `${ORIGIN}/terms`,
+      description:
+        'Terms of Service for Statecraft — free, open-source visual automata studio at automatastudio.me.',
+    },
+    noscriptHtml:
+      '<h1>Terms of Service</h1><p>Statecraft (automatastudio.me) is a free, MIT-licensed open-source educational and visual automata studio provided as-is for learning, teaching, and formal language experimentation.</p>',
+  },
 ];
 
 function escapeHtml(str) {

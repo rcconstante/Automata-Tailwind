@@ -21,10 +21,28 @@
   status = 301
   force = true
 
-# Redirect legacy /pricing URL cleanly to landing pricing section
+# Redirect legacy routes cleanly to their canonical destinations
 [[redirects]]
   from = "/pricing"
   to = "/#pricing"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/fsm-creator"
+  to = "/simulator"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/fsm-creator/*"
+  to = "/simulator"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/about"
+  to = "/learn"
   status = 301
   force = true
 
